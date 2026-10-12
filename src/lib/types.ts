@@ -277,3 +277,25 @@ export interface AuditEntry {
   createdAt: string;
   actor: SellerSummary;
 }
+
+// ---------------------------------------------------------------- alerts
+
+export interface SavedSearch {
+  id: string;
+  q: string;
+  category?: Category;
+  city?: string;
+  /** "“iphone” in For Sale, Lagos" */
+  label: string;
+  createdAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  kind: "NEW_MATCH" | "PRICE_DROP";
+  title: string;
+  body: string;
+  href: string;
+  read: boolean;
+  createdAt: string;
+}

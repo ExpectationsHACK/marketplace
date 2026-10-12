@@ -6,6 +6,7 @@ import { Bookmark, House, MessageCircle, Plus, Search } from "lucide-react";
 import { iconButtonStyles } from "@/components/ui/button";
 import { AccountMenu } from "./top-bar";
 import { Logo } from "./logo";
+import { NotificationBell } from "@/components/alerts";
 
 const tabs = [
   { href: "/", label: "Home", icon: House, match: (p: string) => p === "/" },
@@ -57,6 +58,7 @@ export function MobileHeader() {
         <Link href="/messages" aria-label="Messages" className={iconButtonStyles("md")}>
           <MessageCircle className="size-6" strokeWidth={1.75} aria-hidden />
         </Link>
+        <NotificationBell size="md" />
         <AccountMenu />
       </div>
     </header>

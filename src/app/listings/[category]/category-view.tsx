@@ -9,6 +9,7 @@ import { Menu } from "@/components/ui/menu";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ListingCard } from "@/components/listing-card";
 import { pagePad } from "@/components/shelf";
+import { SaveSearchButton } from "@/components/alerts";
 import { SORTS, type Sort } from "./sorts";
 
 interface Filters {
@@ -107,6 +108,8 @@ export function CategoryView({
               Verified sellers
             </Link>
           </div>
+          <div className="flex items-center gap-2">
+          <SaveSearchButton key={`${category}-${filters.city ?? ""}`} category={category} city={filters.city} />
           <Menu
             label="Sort listings"
             buttonClassName="inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-semibold text-subdued transition-colors hover:text-fg"
@@ -122,6 +125,7 @@ export function CategoryView({
               href: href({ sort: s.id }),
             }))}
           />
+          </div>
         </div>
 
         {results.items.length === 0 ? (

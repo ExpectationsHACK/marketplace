@@ -14,6 +14,7 @@ import { ListingCard } from "@/components/listing-card";
 import { ShopCard } from "@/components/shop-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { FollowButton, SaveButton } from "@/components/library-actions";
+import { SaveSearchButton } from "@/components/alerts";
 
 const TYPE_LABEL: Record<SearchType, string> = { all: "All", listings: "Listings", shops: "Shops", sellers: "Sellers" };
 
@@ -67,7 +68,8 @@ export function SearchView({
       ) : (
         <>
           <h1 className="sr-only">{q ? `Search results for ${q}` : `All ${TYPE_LABEL[type].toLowerCase()}`}</h1>
-          <nav aria-label="Result type" className="mb-6 flex gap-2 overflow-x-auto [scrollbar-width:none]">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Result type" className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none]">
             {(Object.keys(TYPE_LABEL) as SearchType[]).map((t) => (
               <Link
                 key={t}
@@ -81,6 +83,8 @@ export function SearchView({
               </Link>
             ))}
           </nav>
+          {q && <SaveSearchButton key={q} q={q} />}
+          </div>
 
           {nothing ? (
             <div className="flex flex-col items-center py-16 text-center">

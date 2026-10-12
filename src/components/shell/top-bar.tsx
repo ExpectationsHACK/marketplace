@@ -22,6 +22,7 @@ import { Avatar } from "@/components/ui/cover";
 import { Menu } from "@/components/ui/menu";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { Logo } from "./logo";
+import { NotificationBell } from "@/components/alerts";
 import { HistoryButtons } from "./history-buttons";
 
 export function TopBar() {
@@ -56,6 +57,7 @@ export function TopBar() {
         <Link href="/messages" aria-label="Messages" className={iconButtonStyles("sm")}>
           <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />
         </Link>
+        <NotificationBell />
         <AccountMenu />
       </div>
     </header>
