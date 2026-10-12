@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { BellOff, Search, TrendingDown, X } from "lucide-react";
+import { BellOff, Search, TrendingDown, TriangleAlert, X } from "lucide-react";
 import type { NotificationItem, SavedSearch } from "@/lib/types";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
@@ -54,7 +54,7 @@ export function NotificationsView({ items, searches }: { items: NotificationItem
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface">
             {items.map((n) => {
-              const Icon = n.kind === "PRICE_DROP" ? TrendingDown : Search;
+              const Icon = n.kind === "PRICE_DROP" ? TrendingDown : n.kind === "SYSTEM" ? TriangleAlert : Search;
               return (
                 <li key={n.id}>
                   <Link href={n.href} className="flex gap-4 p-4 transition-colors hover:bg-tint">

@@ -142,6 +142,16 @@ export interface Message {
   offer?: { amount: number; currency: string; status: OfferStatus };
 }
 
+/** GET /admin/sms/usage: texts per day, with cost estimates when a unit cost is configured. */
+export interface SmsUsage {
+  provider: "log" | "africastalking" | "twilio";
+  alertAt: number;
+  cap: number;
+  unitCost: number | null;
+  currency: string;
+  days: { day: string; sent: number; failed: number; estimatedCost: number | null }[];
+}
+
 /** A shop owner's numbers (GET /storefronts/:id/stats): one entry per day, oldest first. */
 export interface ShopStats {
   days: { day: string; views: number; whatsappTaps: number }[];
@@ -306,7 +316,8 @@ export interface SavedSearch {
 
 export interface NotificationItem {
   id: string;
-  kind: "NEW_MATCH" | "PRICE_DROP";
+  /** SYSTEM: operational alerts for staff, such as SMS volume. */
+  kind: "NEW_MATCH" | "PRICE_DROP" | "SYSTEM";
   title: string;
   body: string;
   href: string;

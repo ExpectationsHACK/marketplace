@@ -144,7 +144,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 
 ## Roadmap hooks (not built yet)
 
-- **SMS delivery** for sign-in codes. Today a development API shows the code on screen.
+- **A live SMS account.** The API texts codes through Africa's Talking or Twilio once configured; a development API shows the code on screen.
 - **Postgres** instead of SQLite, and **object storage** for photos (local disk today).
 - **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
 - **Plan billing.**
