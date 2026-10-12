@@ -318,7 +318,8 @@ The persistent bottom bar holds the chat you're negotiating. Left: a 56px item c
 The docked right view for the chat in focus:
 - A 4:3 item cover, a 1.5rem bold tabular price, the title and city, and a bookmark.
 - A Messages panel showing the last four bubbles (yours green with black text, theirs charcoal; 16px radius with a tucked corner), the reply pill, and an outlined WhatsApp pill.
-- "About the seller": an 80px band in the seller's seeded color, then avatar, name, rosette, a 40px trust ring with label, and response time.
+- "About the seller" ("About the buyer" in a chat about your own listing): an 80px band in the person's seeded color, then avatar, name, rosette, a 40px trust ring with label, and response time.
+- The outlined WhatsApp pill appears only when the other person sells (the API sends their number). A buyer's number is never shown, so with a buyer there is no WhatsApp pill.
 - "Your other chats" as selectable rows.
 
 ### Entity Header (signature)
@@ -335,6 +336,40 @@ A cover shows the real photo (`images[0]`) when there is one, laid over the seed
 
 Shops and people get extra-bold monogram initials on their seeded color, on a rounded square for shops and a circle for people.
 
+### Sign-in
+A `WizardFrame` flow: "What's your phone number?", then "Enter the code we sent", then "What should buyers call you?" (new accounts only, step 3 of 3).
+- The code field is the 56px centered tabular field with 0.5em tracking.
+- "Send a new code" is a bold text link.
+- The primary green pill names the outcome: "Send code", "Sign in", "Create account".
+- Errors sit under the field in negative pink, as the API worded them.
+- In development only, a white/7% note reads "Development build: your code is 123456" (`DevCode`). It never appears in production.
+
+### Signed-out states
+Signed out, the shell stays whole and every personal slot says what signing in unlocks:
+- The account avatar becomes an outline "Sign in" pill. Not green: the top bar already has one green action, "Post an ad". Not white: white means WhatsApp.
+- The rail shows one prompt card, "Keep what you like", with an outline "Sign in" pill.
+- The chat bar reads "Chat with sellers · Sign in to message sellers here".
+- Save, Follow, Message and Report go to sign-in and come back to the same page.
+
+### Dialogs
+One pattern, used for "Report this listing": a native `<dialog>` on a #1f1f1f surface, 8px radius, 24px padding, max 28rem wide, over a black/70% backdrop.
+- Title: 1.5rem bold. A close icon button sits top right. One subdued line explains the consequence ("Reports are private…").
+- Choices are full-width radio rows that highlight to white/7% on hover, with radios in accent green.
+- Actions sit bottom right: outline "Cancel", then the green primary pill.
+- Escape and the backdrop close it.
+
+### Loading, empty and error states
+- **Loading:** skeletons are surface-colored blocks with `animate-pulse` in the shape of what's coming: the chat bar's 56px cover square, the inbox's whole pane. No spinners.
+- **Empty:** a #1f1f1f rounded block with one bold line, one subdued line and one pill that fixes it ("Browse listings", "Post your first listing").
+- **Page error:** when data can't load, a page shows a 64px `CloudOff` icon, "We couldn't load this page" in 900 weight, one subdued line, a green "Try again" and an outline "Home".
+- **Not found:** the `NotFoundState` pattern, with a title naming the thing ("This listing isn't available", "No shop at this link").
+- **Pending:** "Sending…" under a chat bubble at 70% opacity, "Uploading…" in a file picker's label, "One moment…" on a busy primary pill.
+
+### Privacy cues
+Where someone hands over something sensitive, say where it goes, right there:
+- Document and selfie steps show a 16px lock with "Stored privately. Only Sokoni's verification team can open it."
+- The report dialog says reports are private.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -349,6 +384,8 @@ Shops and people get extra-bold monogram initials on their seeded color, on a ro
 - **Do** show the trust ring and verified rosette beside every buying decision.
 - **Do** use tabular numerals for every price, score and count.
 - **Do** make every button and chip a pill, and every icon button a circle.
+- **Do** keep the shell whole when signed out, and point each personal slot at sign-in.
+- **Do** show people the API's own error words for 4xx, and your own calm copy for anything else.
 
 ### Don't:
 - **Don't** render a WhatsApp action in green, or a white pill without the WhatsApp glyph.
@@ -361,3 +398,5 @@ Shops and people get extra-bold monogram initials on their seeded color, on a ro
 - **Don't** hide the save control behind hover; the bookmark stays visible on every card.
 - **Don't** drive in-pane layouts from viewport breakpoints.
 - **Don't** use faint gray (#7c7c7c) for text under 24px.
+- **Don't** show a WhatsApp pill without a number to send it to, or show anyone a buyer's phone number.
+- **Don't** use spinners; loading is a skeleton in the shape of the content.

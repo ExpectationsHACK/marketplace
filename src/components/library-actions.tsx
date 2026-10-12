@@ -2,35 +2,29 @@
 
 import { useEffect } from "react";
 import { Bookmark, Share } from "lucide-react";
-import { isFollowing, isSaved, recordView, toggleFollowing, toggleSaved, useLibrary } from "@/lib/library-store";
+import type { Listing, RecentEntry, Storefront } from "@/lib/types";
+import { isFollowing, isSaved, useLibrary, useLibraryActions, useSession } from "@/lib/session";
 import { toast } from "@/lib/toast-store";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 
 /**
- * Save a listing to Your Library.
+ * Save a listing to "Saved & following". Signed out, it sends you to sign in.
  * - "corner": the bookmark on a card's photo, always visible (touch too);
  *   turns green and filled once saved.
- * - "icon": the 32px circle-plus of an entity action bar; turns into a green check.
- * - "small": the 18px version that sits beside the item in the deal bar.
+ * - "icon": the 32px bookmark of an entity action bar.
+ * - "small": the 18px version that sits beside the item in the chat bar.
  */
-export function SaveButton({
-  listingId,
-  title,
-  variant = "icon",
-}: {
-  listingId: string;
-  title: string;
-  variant?: "corner" | "icon" | "small";
-}) {
+export function SaveButton({ listing, variant = "icon" }: { listing: Listing; variant?: "corner" | "icon" | "small" }) {
   const library = useLibrary();
-  const saved = isSaved(library, listingId);
-  const label = saved ? `Remove ${title} from saved items` : `Save ${title}`;
+  const { toggleSaved } = useLibraryActions();
+  const saved = isSaved(library, listing.id);
+  const label = saved ? `Remove ${listing.title} from saved items` : `Save ${listing.title}`;
 
   async function onClick(event: React.MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    const next = await toggleSaved(listingId);
-    toast(next ? "Saved — find it under Saved items" : "Removed from saved items");
+    const next = await toggleSaved(listing);
+    if (next !== null) toast(next ? "Saved — find it under Saved items" : "Removed from saved items");
   }
 
   if (variant === "corner") {
@@ -70,21 +64,19 @@ export function SaveButton({
 }
 
 /** Follow a shop: the outline Follow / Following pill. */
-export function FollowButton({
-  storefrontId,
-  name,
-}: {
-  storefrontId: string;
-  name: string;
-}) {
+export function FollowButton({ storefront }: { storefront: Storefront }) {
+  const { me } = useSession();
   const library = useLibrary();
-  const following = isFollowing(library, storefrontId);
+  const { toggleFollowing } = useLibraryActions();
+  const following = isFollowing(library, storefront.id);
+  // You don't follow your own shop.
+  if (me?.id === storefront.ownerId) return null;
 
   async function onClick(event: React.MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    const next = await toggleFollowing(storefrontId);
-    toast(next ? `Following ${name}` : `Unfollowed ${name}`);
+    const next = await toggleFollowing(storefront);
+    if (next !== null) toast(next ? `Following ${storefront.name}` : `Unfollowed ${storefront.name}`);
   }
 
   return (
@@ -129,10 +121,14 @@ export async function copyText(text: string, success = "Link copied to clipboard
   }
 }
 
-/** Records a visit for the "Recently viewed" shelf. Renders nothing. */
-export function RecordView({ kind, id }: { kind: "listing" | "shop"; id: string }) {
+/** Records a visit for the "Recently viewed" shelf (signed in only). Renders nothing. */
+export function RecordView({ entry }: { entry: RecentEntry }) {
+  const { recordView } = useLibraryActions();
+  const key = `${entry.kind}:${entry.id}`;
   useEffect(() => {
-    recordView(kind, id);
-  }, [kind, id]);
+    recordView(entry);
+    // Once per page, not per re-render: the entry object is rebuilt on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   return null;
 }

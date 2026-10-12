@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CircleCheck, Ellipsis, Eye, Plus, RotateCcw, Tag, Trash2 } from "lucide-react";
 import type { Listing } from "@/lib/types";
-import { categoryMeta, currentUser, formatPrice, timeAgo } from "@/lib/mock-data";
-import { getMergedListingsBySeller, renewListing, updateListing, useSellerData } from "@/lib/seller-store";
+import { categoryMeta } from "@/lib/categories";
+import { formatPrice, timeAgo } from "@/lib/format";
+import { api } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
 import { Cover } from "@/components/ui/cover";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -17,35 +20,42 @@ const statusStyle: Record<Listing["status"], { label: string; dot: string }> = {
   REMOVED: { label: "Removed", dot: "bg-faint" },
 };
 
-function actionsFor(listing: Listing): MenuItem[] {
+/** Runs a change against the API, confirms it, and re-renders the page from fresh server data. */
+function runner(refresh: () => void) {
+  return async (change: () => Promise<unknown>, done: string) => {
+    try {
+      await change();
+      toast(done);
+      refresh();
+    } catch (error) {
+      toast(errorMessage(error, "That didn't work. Try again."));
+    }
+  };
+}
+
+function actionsFor(listing: Listing, run: ReturnType<typeof runner>): MenuItem[] {
+  const path = `/listings/${encodeURIComponent(listing.id)}`;
+  const setStatus = (status: Listing["status"]) => () => api(path, { method: "PATCH", body: { status } });
+  const renew = () => api(`${path}/renew`, { method: "POST" });
   const items: MenuItem[] = [{ label: "View listing", icon: Eye, href: `/listing/${listing.id}` }];
   if (listing.status === "ACTIVE") {
     items.push({
       label: "Mark as sold",
       icon: Tag,
-      onSelect: async () => {
-        await updateListing(listing.id, { status: "SOLD" });
-        toast("Marked as sold");
-      },
+      onSelect: () => run(setStatus("SOLD"), "Marked as sold"),
     });
   } else {
     items.push({
       label: listing.status === "SOLD" ? "Relist" : "Renew for 30 days",
       icon: RotateCcw,
-      onSelect: async () => {
-        await renewListing(listing.id);
-        toast("Listing is live again");
-      },
+      onSelect: () => run(renew, "Listing is live again"),
     });
   }
   if (listing.status === "ACTIVE") {
     items.push({
       label: "Renew for 30 days",
       icon: CircleCheck,
-      onSelect: async () => {
-        await renewListing(listing.id);
-        toast("Renewed — it's back at the top of Fresh listings");
-      },
+      onSelect: () => run(renew, "Renewed — it's back at the top of Just listed"),
     });
   }
   if (listing.status !== "REMOVED") {
@@ -54,18 +64,15 @@ function actionsFor(listing: Listing): MenuItem[] {
       icon: Trash2,
       danger: true,
       divider: true,
-      onSelect: async () => {
-        await updateListing(listing.id, { status: "REMOVED" });
-        toast("Listing taken down");
-      },
+      onSelect: () => run(setStatus("REMOVED"), "Listing taken down"),
     });
   }
   return items;
 }
 
-export function ListingsView() {
-  const local = useSellerData();
-  const listings = getMergedListingsBySeller(currentUser.id, local);
+export function ListingsView({ listings }: { listings: Listing[] }) {
+  const router = useRouter();
+  const run = runner(() => router.refresh());
 
   return (
     <div>
@@ -149,7 +156,7 @@ export function ListingsView() {
                       label={`Actions for ${listing.title}`}
                       buttonClassName={iconButtonStyles("sm")}
                       trigger={<Ellipsis className="size-5" aria-hidden />}
-                      items={actionsFor(listing)}
+                      items={actionsFor(listing, run)}
                     />
                   </td>
                 </tr>

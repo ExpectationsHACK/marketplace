@@ -97,7 +97,7 @@ export function Cover({
         className={`relative overflow-hidden ${rounded} ${className}`}
         style={{ backgroundColor: fill }}
       >
-        {/* Local uploads are data URLs, which next/image can't optimise. */}
+        {/* Uploaded photos, already sized in the browser before upload; next/image would add nothing. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
       </div>

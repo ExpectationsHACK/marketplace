@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Ellipsis, Link2, Pencil, User } from "lucide-react";
-import type { Listing, Product, Storefront, User as Person } from "@/lib/types";
-import { currentUser, formatPrice, trustLabel } from "@/lib/mock-data";
+import type { Listing, Product, PublicUser, Storefront } from "@/lib/types";
+import { formatPrice, trustLabel } from "@/lib/format";
+import { useSession } from "@/lib/session";
 import { seedColor } from "@/lib/placeholder";
 import { Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
@@ -61,19 +62,20 @@ export function StorefrontView({
   oneOffListings,
 }: {
   storefront: Storefront;
-  owner: Person | undefined;
+  owner: PublicUser | null;
   catalog: Product[];
   oneOffListings: Listing[];
 }) {
+  const { me } = useSession();
   const [showAll, setShowAll] = useState(false);
-  const isMine = storefront.ownerId === currentUser.id;
+  const isMine = storefront.ownerId === me?.id;
   const shown = showAll ? catalog : catalog.slice(0, CATALOG_PREVIEW);
   const shopPath = `/s/${storefront.slug}`;
   const firstName = owner?.name.split(" ")[0];
 
   return (
     <>
-      <RecordView kind="shop" id={storefront.id} />
+      <RecordView entry={{ kind: "shop", id: storefront.id, at: new Date().toISOString(), storefront }} />
       <EntityPage
         banner
         color={seedColor(storefront.id)}
@@ -133,7 +135,7 @@ export function StorefrontView({
               )
             )}
             <div className="flex items-center gap-4">
-              {!isMine && <FollowButton storefrontId={storefront.id} name={storefront.name} />}
+              {!isMine && <FollowButton storefront={storefront} />}
               <ShareButton path={shopPath} title={storefront.name} />
               <Menu
                 label={`More options for ${storefront.name}`}
@@ -252,7 +254,7 @@ export function StorefrontView({
               <dl className="grid grid-cols-2 gap-px bg-line @3xl/main:grid-cols-1">
                 <div className="bg-surface px-6 py-4">
                   <dt className="text-sm text-subdued">Response rate</dt>
-                  <dd className="tabular mt-1 text-xl font-bold">{storefront.responseRate}%</dd>
+                  <dd className="tabular mt-1 text-xl font-bold">{storefront.responseRate !== undefined ? `${storefront.responseRate}%` : "—"}</dd>
                 </div>
                 <div className="bg-surface px-6 py-4">
                   <dt className="text-sm text-subdued">Plan</dt>

@@ -4,28 +4,24 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, FilePlus2, ImagePlus, PackagePlus, X } from "lucide-react";
 import type { Category, Listing, Product } from "@/lib/types";
-import { categories, categoryMeta, currentUser, formatPrice } from "@/lib/mock-data";
-import { addProduct, createListing, getMergedStorefrontByOwnerId, useSellerData } from "@/lib/seller-store";
+import { categories, categoryMeta } from "@/lib/categories";
+import { CURRENCIES, formatPrice } from "@/lib/format";
+import { useSession } from "@/lib/session";
+import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/errors";
 import { Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { buttonStyles, chipStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
 import { WizardDone, WizardFrame } from "@/components/wizard-frame";
-import { downscaleImage } from "@/lib/image";
+import { uploadPhoto } from "@/lib/image";
 
 export type Mode = "choose" | "classified" | "product";
-
-const CURRENCIES = [
-  { code: "NGN", label: "₦ NGN" },
-  { code: "GHS", label: "GH₵ GHS" },
-  { code: "KES", label: "KSh KES" },
-  { code: "UGX", label: "USh UGX" },
-];
 
 const PRODUCT_CATEGORIES = ["Fabric", "Ready to Wear", "Accessories", "Sneakers", "Streetwear", "Skincare", "Haircare", "General"];
 
 export function PostWizard({ initialMode }: { initialMode: Mode }) {
-  const local = useSellerData();
-  const storefront = getMergedStorefrontByOwnerId(currentUser.id, local);
+  // The page only renders signed in (it redirects otherwise).
+  const { me, myShop: storefront } = useSession();
 
   const [mode, setMode] = useState<Mode>(initialMode);
   const [category, setCategory] = useState<Category>("FOR_SALE");
@@ -36,6 +32,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
   const [currency, setCurrency] = useState("NGN");
   const [city, setCity] = useState(storefront?.city.split(",")[0] ?? "");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -49,39 +46,43 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setTouched(true);
-    if (!valid) return;
+    if (!valid || uploading) return;
     setSubmitting(true);
     setError(null);
     try {
       if (mode === "classified") {
         setCreated(
-          await createListing({
-            sellerId: currentUser.id,
-            category,
-            title: title.trim(),
-            description: description.trim(),
-            price: priceNumber,
-            currency,
-            city: city.trim(),
-            country: "",
-            images: photo ? [photo] : [],
+          await api<Listing>("/listings", {
+            method: "POST",
+            body: {
+              category,
+              title: title.trim(),
+              description: description.trim(),
+              ...(priceNumber !== undefined ? { price: Math.round(priceNumber) } : {}),
+              currency,
+              city: city.trim(),
+              images: photo ? [photo] : [],
+            },
           }),
         );
       } else if (storefront) {
         setCreated(
-          await addProduct({
-            storefrontId: storefront.id,
-            title: title.trim(),
-            price: priceNumber ?? 0,
-            currency,
-            category: productCategory,
-            description: description.trim(),
-            images: photo ? [photo] : [],
+          await api<Product>(`/storefronts/${encodeURIComponent(storefront.id)}/products`, {
+            method: "POST",
+            body: {
+              title: title.trim(),
+              price: Math.round(priceNumber ?? 0),
+              currency,
+              category: productCategory,
+              description: description.trim(),
+              images: photo ? [photo] : [],
+            },
           }),
         );
       }
-    } catch {
-      setError("We couldn't publish this. Check your connection and try again.");
+    } catch (err) {
+      if (isUnauthorized(err)) return goToSignIn();
+      setError(errorMessage(err, "We couldn't publish this. Check your connection and try again."));
     } finally {
       setSubmitting(false);
     }
@@ -236,7 +237,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
               </p>
               {photo ? (
                 <div className="flex items-center gap-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
                   <img src={photo} alt="Your listing photo" className="size-24 rounded-md object-cover" />
                   <button type="button" onClick={() => setPhoto(null)} className={buttonStyles("outline", "sm")}>
                     <X className="-ml-1 size-4" aria-hidden />
@@ -249,24 +250,29 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
                   className="flex cursor-pointer items-center gap-4 rounded-[4px] px-4 py-4 shadow-[inset_0_0_0_1px_var(--color-faint)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--color-fg)] has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)]"
                 >
                   <ImagePlus className="size-6 shrink-0 text-subdued" aria-hidden />
-                  <span>
-                    <span className="block font-semibold">Add a photo</span>
+                  <span aria-live="polite">
+                    <span className="block font-semibold">{uploading ? "Uploading…" : "Add a photo"}</span>
                     <span className="block text-sm text-subdued">It becomes the cover everywhere this appears. Skip it and we generate one.</span>
                   </span>
                   <input
                     id="post-photo"
                     type="file"
                     accept="image/*"
+                    disabled={uploading}
                     className="sr-only"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       e.target.value = "";
                       if (!file) return;
                       setPhotoError(null);
+                      setUploading(true);
                       try {
-                        setPhoto(await downscaleImage(file));
-                      } catch {
-                        setPhotoError("We couldn't read that file. Try a JPG or PNG photo.");
+                        setPhoto(await uploadPhoto(file));
+                      } catch (err) {
+                        if (isUnauthorized(err)) return goToSignIn();
+                        setPhotoError(errorMessage(err, "We couldn't upload that photo. Try a JPG or PNG."));
+                      } finally {
+                        setUploading(false);
                       }
                     }}
                   />
@@ -364,7 +370,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
             {error && <p className="text-sm text-negative">{error}</p>}
           </div>
 
-          <button type="submit" disabled={submitting} className={buttonStyles("primary", "md", "mt-10 w-full")}>
+          <button type="submit" disabled={submitting || uploading} className={buttonStyles("primary", "md", "mt-10 w-full")}>
             {submitting ? "Publishing…" : isListing ? "Publish listing" : "Add to catalog"}
           </button>
         </WizardFrame>
@@ -385,8 +391,8 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
           <p className="mt-3 line-clamp-2 font-semibold">{title || "Your title appears here"}</p>
           <p className="tabular mt-1 font-semibold">{formatPrice(priceNumber, currency)}</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-subdued">
-            <TrustRing score={currentUser.trustScore} verified={currentUser.verified} size={14} stroke={2.5} />
-            {currentUser.name.split(" ")[0]} · {isListing ? city || "Your city" : storefront?.city.split(",")[0]}
+            {me && <TrustRing score={me.trustScore} verified={me.verified} size={14} stroke={2.5} />}
+            {me?.name.split(" ")[0]} · {isListing ? city || "Your city" : storefront?.city.split(",")[0]}
           </p>
         </div>
         <p className="mt-4 max-w-60 text-sm text-subdued">

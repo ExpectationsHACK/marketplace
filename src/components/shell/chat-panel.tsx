@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, MessagesSquare, X } from "lucide-react";
-import type { Conversation } from "@/lib/types";
-import { currentUser, formatPrice, getUserById } from "@/lib/mock-data";
+import type { ConversationSummary } from "@/lib/types";
+import { formatPrice } from "@/lib/format";
 import { seedColor } from "@/lib/placeholder";
-import { getAllMergedStorefronts, getMergedListingById, sendMessage, useSellerData } from "@/lib/seller-store";
-import { getItemChats, selectChat, setPanelOpen, useChatUi } from "@/lib/chat-store";
+import { useSession } from "@/lib/session";
+import { toast } from "@/lib/toast-store";
+import { errorMessage } from "@/lib/api/errors";
+import { itemChats, markRead, panelFits, selectChat, sendMessage, setPanelOpen, useChatUi, useChats, useThread } from "@/lib/chat-store";
 import { Avatar, Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
@@ -22,10 +24,12 @@ import { WhatsAppButton } from "@/components/whatsapp-button";
  * (html[data-panel="open"], ≥1280px) so it never flashes on load.
  */
 export function ChatPanel() {
-  const local = useSellerData();
+  const { me } = useSession();
   const ui = useChatUi();
-  const chats = getItemChats(local);
+  const chats = itemChats(useChats(!!me).chats);
   const chat = chats.find((c) => c.id === ui.selectedId) ?? chats[0];
+  // The panel is hidden by CSS when closed or too narrow; only a visible panel loads and reads threads.
+  const visible = ui.panelOpen && panelFits();
 
   return (
     <aside aria-label="Chat details" className="chat-panel min-h-0 flex-col overflow-hidden rounded-pane bg-canvas">
@@ -37,16 +41,27 @@ export function ChatPanel() {
       </div>
       <div className="pane-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {chat ? (
-          <ChatDetail key={chat.id} chat={chat} others={chats.filter((c) => c.id !== chat.id)} focusSignal={ui.focusComposer} />
+          <ChatDetail
+            key={chat.id}
+            chat={chat}
+            myId={me?.id ?? ""}
+            visible={visible}
+            others={chats.filter((c) => c.id !== chat.id)}
+            focusSignal={ui.focusComposer}
+          />
         ) : (
           <div className="pt-2">
             <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface">
               <MessagesSquare className="size-20 text-subdued" strokeWidth={1.25} aria-hidden />
             </div>
             <h3 className="mt-5 text-2xl font-bold tracking-[-0.02em]">No chats yet</h3>
-            <p className="mt-2 text-sm text-subdued">Message a seller from any listing to ask about price, condition or delivery.</p>
-            <Link href="/search" className={buttonStyles("outline", "sm", "mt-5")}>
-              Browse listings
+            <p className="mt-2 text-sm text-subdued">
+              {me
+                ? "Message a seller from any listing to ask about price, condition or delivery."
+                : "Sign in to message sellers and keep your chats in one place."}
+            </p>
+            <Link href={me ? "/search" : "/signin"} className={buttonStyles("outline", "sm", "mt-5")}>
+              {me ? "Browse listings" : "Sign in"}
             </Link>
           </div>
         )}
@@ -55,15 +70,29 @@ export function ChatPanel() {
   );
 }
 
-function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others: Conversation[]; focusSignal: number }) {
-  const local = useSellerData();
+function ChatDetail({
+  chat,
+  myId,
+  visible,
+  others,
+  focusSignal,
+}: {
+  chat: ConversationSummary;
+  myId: string;
+  visible: boolean;
+  others: ConversationSummary[];
+  focusSignal: number;
+}) {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const listing = chat.listingId ? getMergedListingById(chat.listingId, local) : undefined;
-  const other = getUserById(chat.participantIds.find((p) => p !== currentUser.id) ?? "");
-  const theirShop = other ? getAllMergedStorefronts(local).find((s) => s.ownerId === other.id) : undefined;
-  const whatsapp = theirShop?.whatsappNumber ?? other?.phone;
-  const recent = chat.messages.slice(-4);
+  const thread = useThread(visible ? chat.id : null)?.thread;
+  const { listing, withUser: other, whatsappNumber: whatsapp } = chat;
+  const recent = thread ? thread.messages.slice(-4) : chat.lastMessage ? [chat.lastMessage] : [];
+
+  // Seen in the open panel counts as read.
+  useEffect(() => {
+    if (visible && thread && chat.unread) markRead(chat.id);
+  }, [visible, thread, chat.unread, chat.id]);
 
   // "Reply" in the bottom bar focuses the box here.
   useEffect(() => {
@@ -75,7 +104,12 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
     const body = draft.trim();
     if (!body) return;
     setDraft("");
-    await sendMessage(chat.id, currentUser.id, body);
+    try {
+      await sendMessage(chat.id, myId, body);
+    } catch (error) {
+      setDraft(body);
+      toast(errorMessage(error, "Your message didn't send. Try again."));
+    }
   }
 
   return (
@@ -101,7 +135,7 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
               </Link>
               <p className="mt-0.5 text-sm text-subdued">{listing.location.city}</p>
             </div>
-            <SaveButton listingId={listing.id} title={listing.title} variant="small" />
+            <SaveButton listing={listing} variant="small" />
           </div>
         </>
       )}
@@ -111,19 +145,17 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
           <h3 id="panel-messages" className="font-bold">
             Messages
           </h3>
-          {other && (
-            <Link
-              href={`/messages?with=${other.id}${chat.listingId ? `&listing=${chat.listingId}` : ""}`}
-              className="text-sm font-bold text-subdued hover:text-fg hover:underline"
-            >
-              Open chat
-            </Link>
-          )}
+          <Link
+            href={`/messages?with=${other.id}${chat.listingId ? `&listing=${chat.listingId}` : ""}`}
+            className="text-sm font-bold text-subdued hover:text-fg hover:underline"
+          >
+            Open chat
+          </Link>
         </div>
         <ul className="mt-3 space-y-2">
           {recent.length === 0 && <li className="text-sm text-subdued">No messages yet. Say hello.</li>}
           {recent.map((m) => {
-            const mine = m.senderId === currentUser.id;
+            const mine = m.senderId === myId;
             return (
               <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                 <p
@@ -139,7 +171,7 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
         </ul>
         <form onSubmit={send} className="mt-3 flex items-center gap-2">
           <label htmlFor="panel-reply" className="sr-only">
-            Reply to {other?.name ?? "seller"}
+            Reply to {other.name}
           </label>
           <input
             id="panel-reply"
@@ -166,36 +198,34 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
             size="sm"
             className="mt-3 w-full"
             label="Continue on WhatsApp"
-            message={`Hi ${other?.name.split(" ")[0] ?? "there"}, following up on "${listing.title}" from Sokoni.`}
+            message={`Hi ${other.name.split(" ")[0]}, following up on "${listing.title}" from Sokoni.`}
           />
         )}
       </section>
 
-      {other && (
-        <section aria-labelledby="panel-seller" className="overflow-hidden rounded-lg bg-surface">
-          <div className="relative h-20" style={{ backgroundColor: seedColor(other.id) }}>
-            <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/50" aria-hidden />
-            <h3 id="panel-seller" className="absolute bottom-3 left-4 font-bold">
-              About the seller
-            </h3>
+      <section aria-labelledby="panel-seller" className="overflow-hidden rounded-lg bg-surface">
+        <div className="relative h-20" style={{ backgroundColor: seedColor(other.id) }}>
+          <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/50" aria-hidden />
+          <h3 id="panel-seller" className="absolute bottom-3 left-4 font-bold">
+            {listing?.sellerId === myId ? "About the buyer" : "About the seller"}
+          </h3>
+        </div>
+        <div className="p-4">
+          <Link href={`/profile/${other.id}`} className="flex items-center gap-3 hover:underline">
+            <Avatar seed={other.id} name={other.name} size={40} />
+            <span className="flex min-w-0 items-center gap-1.5 font-bold">
+              <span className="truncate">{other.name}</span>
+              {other.verified && <VerifiedBadge size={16} label="ID verified" />}
+            </span>
+          </Link>
+          <div className="mt-4">
+            <TrustRing score={other.trustScore} verified={other.verified} size={40} showLabel />
           </div>
-          <div className="p-4">
-            <Link href={`/profile/${other.id}`} className="flex items-center gap-3 hover:underline">
-              <Avatar seed={other.id} name={other.name} size={40} />
-              <span className="flex min-w-0 items-center gap-1.5 font-bold">
-                <span className="truncate">{other.name}</span>
-                {other.verified && <VerifiedBadge size={16} label="ID verified" />}
-              </span>
-            </Link>
-            <div className="mt-4">
-              <TrustRing score={other.trustScore} verified={other.verified} size={40} showLabel />
-            </div>
-            {other.responseTime && (
-              <p className="mt-3 text-sm text-subdued">{other.responseTime[0].toUpperCase() + other.responseTime.slice(1)}</p>
-            )}
-          </div>
-        </section>
-      )}
+          {other.responseTime && (
+            <p className="mt-3 text-sm text-subdued">{other.responseTime[0].toUpperCase() + other.responseTime.slice(1)}</p>
+          )}
+        </div>
+      </section>
 
       {others.length > 0 && (
         <section aria-labelledby="panel-others" className="rounded-lg bg-surface p-4">
@@ -204,8 +234,8 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
           </h3>
           <ul className="mt-3">
             {others.map((c) => {
-              const l = c.listingId ? getMergedListingById(c.listingId, local) : undefined;
-              const who = getUserById(c.participantIds.find((p) => p !== currentUser.id) ?? "");
+              const l = c.listing;
+              const who = c.withUser;
               return (
                 <li key={c.id}>
                   <button
@@ -216,7 +246,7 @@ function ChatDetail({ chat, others, focusSignal }: { chat: Conversation; others:
                     {l && <Cover seed={l.id} image={l.images[0]} title={l.title} category={l.category} className="size-12 shrink-0" decorative />}
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{l?.title ?? "Chat"}</span>
-                      <span className="block truncate text-xs text-subdued">with {who?.name ?? "Sokoni user"}</span>
+                      <span className="block truncate text-xs text-subdued">with {who.name}</span>
                     </span>
                   </button>
                 </li>

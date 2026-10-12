@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, MessageCircle, MessagesSquare, PanelRight, Reply } from "lucide-react";
-import { currentUser, getUserById } from "@/lib/mock-data";
 import { seedColor } from "@/lib/placeholder";
-import { getAllMergedStorefronts, getMergedListingById, useSellerData } from "@/lib/seller-store";
-import { getItemChats, panelFits, replyIn, selectChat, setPanelOpen, useChatUi } from "@/lib/chat-store";
+import { useSession } from "@/lib/session";
+import { itemChats, panelFits, replyIn, selectChat, setPanelOpen, useChatUi, useChats } from "@/lib/chat-store";
 import { Cover } from "@/components/ui/cover";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { SaveButton } from "@/components/library-actions";
@@ -27,17 +26,18 @@ function ago(iso: string) {
  */
 export function ChatBar() {
   const router = useRouter();
-  const local = useSellerData();
+  const { me } = useSession();
   const ui = useChatUi();
-  const chats = getItemChats(local);
+  const { status, chats: all } = useChats(!!me);
+  const chats = itemChats(all);
   const index = Math.max(0, chats.findIndex((c) => c.id === ui.selectedId));
   const chat = chats[index];
-  const listing = chat?.listingId ? getMergedListingById(chat.listingId, local) : undefined;
-  const other = chat ? getUserById(chat.participantIds.find((p) => p !== currentUser.id) ?? "") : undefined;
-  const last = chat?.messages[chat.messages.length - 1];
-  const lastFrom = last ? (last.senderId === currentUser.id ? "You" : getUserById(last.senderId)?.name.split(" ")[0]) : "";
-  const theirShop = other ? getAllMergedStorefronts(local).find((s) => s.ownerId === other.id) : undefined;
-  const whatsapp = theirShop?.whatsappNumber ?? other?.phone;
+  const listing = chat?.listing;
+  const other = chat?.withUser;
+  const last = chat?.lastMessage;
+  const lastFrom = last ? (last.senderId === me?.id ? "You" : other?.name.split(" ")[0]) : "";
+  const whatsapp = chat?.whatsappNumber;
+  const loading = !!me && (status === "idle" || status === "loading");
   const threadHref = other ? `/messages?with=${other.id}${chat?.listingId ? `&listing=${chat.listingId}` : ""}` : "/messages";
 
   const step = (delta: number) => {
@@ -69,7 +69,12 @@ export function ChatBar() {
                   </Link>
                 )}
               </div>
-              <SaveButton listingId={listing.id} title={listing.title} variant="small" />
+              <SaveButton listing={listing} variant="small" />
+            </>
+          ) : loading ? (
+            <>
+              <span className="size-14 shrink-0 animate-pulse rounded-[4px] bg-surface" aria-hidden />
+              <span className="sr-only">Loading your chats</span>
             </>
           ) : (
             <>
@@ -77,8 +82,8 @@ export function ChatBar() {
                 <MessagesSquare className="size-6 text-subdued" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">No chats yet</p>
-                <p className="truncate text-xs text-subdued">Message a seller from any listing</p>
+                <p className="truncate text-sm font-semibold">{me ? "No chats yet" : "Chat with sellers"}</p>
+                <p className="truncate text-xs text-subdued">{me ? "Message a seller from any listing" : "Sign in to message sellers here"}</p>
               </div>
             </>
           )}
@@ -115,7 +120,7 @@ export function ChatBar() {
                 )}
               </div>
             </>
-          ) : (
+          ) : loading ? null : (
             <p className="text-sm text-subdued">Ask about price, condition or delivery — your chats show up here.</p>
           )}
         </div>

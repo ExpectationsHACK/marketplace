@@ -2,22 +2,34 @@
 
 # Sokoni — working guide
 
-Sokoni is a marketplace for African sellers that unifies **one-off classifieds** and an **always-on WhatsApp storefront** under one seller identity, with a **trust score and ID verification** attached to the person. Buyers deal with sellers on WhatsApp or in-app chat; there is no escrow or in-app payment. Read `PRODUCT.md` for product truth (users, positioning, principles) and `DESIGN.md` for every visual decision. This file is how to work in the code without breaking either.
+Sokoni is a marketplace for African sellers that unifies **one-off classifieds** and an **always-on WhatsApp storefront** under one seller identity, with a **trust score and ID verification** attached to the person. Buyers deal with sellers on WhatsApp or in-app chat; there is no escrow or in-app payment. Read:
+
+- `PRODUCT.md` for product truth (users, positioning, principles);
+- `DESIGN.md` for every visual decision;
+- `SYSTEM.md` for how the web app, the API and the browser fit together, including the security model.
+
+This file is how to work in the code without breaking any of them.
 
 ## Commands
 
+The app needs the Sokoni API running: the NestJS project in `../Monorepo Backend`, on port 4000. See its README for setup.
+
 ```bash
+cp .env.example .env.local   # once: SOKONI_API_URL (defaults to http://localhost:4000)
 npm run dev      # Next dev server (Turbopack). In the Claude desktop app use the "sokoni-dev" preview config in .claude/launch.json
-npm run build    # Production build; must stay green (42 routes today)
+npm run build    # Production build; must stay green. Every page renders per request, so the build never calls the API
 npm run lint     # ESLint (flat config)
-npx tsc --noEmit # Typecheck
+npm test         # Vitest: proxy, session and uploads routes, safeNext, same-site and IP helpers
+npx tsc --noEmit # Typecheck (run `npx next typegen` first on a fresh clone, for PageProps/RouteContext)
 ```
 
 Next 16 runs `dev` and `build` concurrently (separate `.next/dev` output), so you can build while the dev server is up.
 
+To sign in during development, go to `/signin` and use a seeded number, for example Amara (`u1`, who has a shop, listings and chats) on `+234 802 314 8890`. The development API echoes the one-time code, and the form shows it. Any other number creates a new account.
+
 ## Stack and Next 16 rules
 
-- Next.js 16.3 App Router, React 19.2, Tailwind CSS v4 (CSS-first config in `src/app/globals.css`, no `tailwind.config`), TypeScript strict, `lucide-react` icons, Figtree via `next/font/google`.
+- Next.js 16.4 App Router, React 19.2, Tailwind CSS v4 (CSS-first config in `src/app/globals.css`, no `tailwind.config`), TypeScript strict, `lucide-react` icons, Figtree via `next/font/google`.
 - **This is not the Next.js in your training data.** Before using an unfamiliar API, read the bundled docs in `node_modules/next/dist/docs/` (see AGENTS.md).
 - `params` and `searchParams` are **Promises**. Type pages with the global helpers: `PageProps<"/listing/[id]">`, `LayoutProps<"/dashboard">`. Repeated query params arrive as arrays; take the first (see `src/app/search/page.tsx`).
 - `useSearchParams` in a statically rendered route needs a `<Suspense>` boundary or the build fails (see `SearchBox` in `components/shell/top-bar.tsx`). Prefer reading `searchParams` in the server page and passing props down.
@@ -28,39 +40,72 @@ Next 16 runs `dev` and `build` concurrently (separate `.next/dev` output), so yo
 ```
 src/
   app/                      routes (App Router)
-    layout.tsx              the Spotify desktop shell: TopBar, LibrarySidebar, <main id="main">, ChatPanel, ChatBar, MobileNav, Toaster
-    home-feed.tsx           home (client: merges local posts, library state, hover-tinted header)
-    listing/[id]  s/[slug]  profile/[id]  listings/[category]  search  saved  library
-    messages  dashboard/*  post  onboarding  verify
+    layout.tsx              the Spotify desktop shell, wrapped in SessionProvider (session loaded on the server)
+    page.tsx + home-feed    home: server fetches listings/shops/categories; the client feed adds library shelves
+    listing/[id]  s/[slug]  profile/[id]  listings/[category]  search      public, server-rendered from the API
+    saved  library  messages  dashboard/*  post  onboarding  verify         signed in only (requireSession)
+    signin                  phone → one-time code → (new accounts) name
+    api/[...path]/route.ts  the browser's proxy to the API: adds the session token from the httpOnly cookie
+    auth/session/route.ts   POST signs in (sets the cookie), DELETE signs out
+    uploads/[...path]       serves uploaded photos from the API under this origin
+    error.tsx               a page couldn't load its data (usually: the API is down)
   components/
-    shell/                  top-bar, history-buttons, library-sidebar (+ useLibraryRows), chat-bar (bottom bar: the chat
-                            you're negotiating + phone bar), chat-panel (right view: item, messages, seller), mobile-nav, logo
+    shell/                  top-bar (+ AccountMenu), history-buttons, library-sidebar (+ useLibraryRows), chat-bar,
+                            chat-panel, mobile-nav, logo
     ui/                     button (class builders), cover (Cover/Avatar/ShopArt/SavedArt), menu, toaster,
                             trust-ring, verified-badge
     entity.tsx              EntityPage: color-matched header + sticky bar + action bar (album/artist/profile grammar)
-    shelf.tsx  listing-card.tsx  shop-card.tsx  browse-tile.tsx  library-actions.tsx  ...
+    listing-view  storefront-view  messages-inbox  report-dialog  library-actions  shelf  listing-card  shop-card ...
   lib/
-    types.ts                domain types mirroring the planned Prisma schema
-    mock-data.ts            read-only seed data + formatters (formatPrice, timeAgo, trustLabel)
-    seller-store.ts         client data layer: local overlay over the seed (listings, products, shops, messages)
-    library-store.ts        Saved & following: saved listings, followed shops, recently viewed
-    toast-store.ts          one-at-a-time confirmation toasts
-    chat-store.ts           chats about items + which one the bar/panel shows, panel open state
-    image.ts                client-side photo downscale for uploads (stored as data URLs)
-    search.ts               word-based matching + top-result logic
-    placeholder.ts          deterministic cover color + glyph per record
+    types.ts                the API's response shapes (see Monorepo Backend/API.md)
+    api/server.ts           api(), apiOrNull(), getSession(), requireSession() for Server Components
+    api/client.ts           api(), uploadFile(), goToSignIn(), useApiData() for the browser (via /api)
+    api/config.ts           SOKONI_API_URL, the session cookie name, client-IP forwarding (server only)
+    api/errors.ts           ApiError + errorMessage() (people-facing text for any thrown error)
+    session.tsx             SessionProvider: me, myShop, library; useSession/useLibrary/useLibraryActions; signOut
+    chat-store.ts           chats (polled while shown), threads, sendMessage, markRead + bar/panel UI state
+    image.ts                shrink photos in the browser, then upload (uploadPhoto); ID documents (uploadVerificationFile)
+    safe-next.ts            safeNext(): same-site redirect targets only
+    categories.ts  format.ts  placeholder.ts  toast-store.ts
 ```
 
 ### The data layer contract (important)
 
-There is **no backend yet**. Prisma and Supabase are planned but not connected.
+The data comes from the Sokoni API (`../Monorepo Backend`, NestJS + Prisma). Its `API.md` documents every endpoint.
 
-- `mock-data.ts` is the always-present seed. Never mutate its arrays.
-- `seller-store.ts` and `library-store.ts` are `useSyncExternalStore` stores persisted to `localStorage`. Every mutation is an `async` function returning domain types, so swapping internals for `fetch()` later doesn't touch components.
-- Editing a seed record **forks** it into the local overlay under the same id. Read merged data only through the `getMerged*` / `getAllMerged*` helpers, and filter public feeds with `isLive()`.
-- The server snapshot is the empty overlay (seller store) or the seeded default (library store), so SSR output equals seed-only output and nothing flashes. Use `isHydrated(local)` before syncing form state or declaring a 404.
-- Pages for entities that may exist only locally (`/listing/[id]`, `/s/[slug]`) render a client "lookup" component that resolves against the merged data.
-- `currentUser` (Amara, `u1`) is the signed-in demo user. There is no auth.
+- **Server Components fetch; Client Components don't (mostly).** Pages call `api()` / `apiOrNull()` from `lib/api/server.ts` and pass data down as props. Nothing is cached across requests, so data is always live. Wrap repeated lookups in React `cache()` (see `listing/[id]/page.tsx`, which shares one fetch between the page and `generateMetadata`).
+- **The browser only talks to this app.** Client code calls `api()` from `lib/api/client.ts`, which hits `/api/*`. The proxy route attaches `Authorization` from the httpOnly `sokoni_session` cookie. Never put the token anywhere page scripts can read it, and never call the API's origin from the browser.
+- **Writes, then refresh.** A client mutation calls the API, then `router.refresh()` to re-render server data (see `dashboard/listings/listings-view.tsx`). Saves and follows are the exception: they're optimistic in `lib/session.tsx` and roll back on failure.
+- **Session.** The root layout loads `getSessionOrNull()`: the user, their shop and their library. That goes into `SessionProvider`, and client components read it with `useSession()` and `useLibrary()`. Signed-out visitors get `me: null`; personal pages call `requireSession(path)`, which redirects to `/signin?next=…`. Await `requireSession` **before** any personal fetch, or a 401 can win the race and show the error page instead of redirecting.
+- **Never swallow Next's control flow.** `cookies()`, `redirect()` and `notFound()` throw internal errors. In a `try/catch` around them, call `unstable_rethrow(error)` first (see `getSessionOrNull`).
+- **Client-only data** is limited to:
+  - the chat store, which polls `/conversations` every 20s and an open thread every 8s, only while visible;
+  - `useApiData()` for small lazy reads, such as the sidebar's "My ads".
+- **`"use client"` modules export references, not values, to the server.** Shared constants that a server page needs (like the category `SORTS`) go in a plain module.
+- **Photos are uploaded** (`lib/image.ts` shrinks them, then `POST /uploads`). Records store the returned `/uploads/<file>` path, served by `app/uploads/[...path]`.
+
+## Security rules you must not break
+
+The reasoning is in `SYSTEM.md`, "Security".
+
+1. **The token stays in the httpOnly cookie.**
+   - Never return it in a body, never put it in `localStorage`, never send it to the browser.
+   - The proxy refuses `/api/auth/otp/verify`; signing in goes through `app/auth/session/route.ts`.
+2. **The browser only calls this app.** Client code uses `api()` from `lib/api/client.ts` (same-origin `/api/*`). Never call `SOKONI_API_URL` from the browser, and never add a `NEXT_PUBLIC_` API address.
+3. **Every redirect target from the URL goes through `safeNext()`.** String checks aren't enough: browsers drop tabs and newlines, so `/\t/evil.example` becomes `//evil.example`.
+4. **Every write endpoint you add checks `fromThisSite(headers)`** and answers 403 otherwise. The same goes for any new route handler that changes state.
+5. **Don't swallow Next's control flow, or a dead session.**
+   - In a `try/catch` around `cookies()`, `redirect()` or `notFound()`, call `unstable_rethrow(error)` first.
+   - `api()` retries signed out when the API refuses a token; keep that, or a stale cookie turns every page into an error.
+6. **No new raw HTML.** No `dangerouslySetInnerHTML` beyond the two static scripts in `layout.tsx`.
+   - User text renders through React.
+   - Links built from user data are built from validated parts (see `toWaLink`: digits only, encoded message).
+7. **Photos.**
+   - Shrink them with `uploadPhoto()` before upload; the canvas also strips GPS metadata.
+   - Records store the returned `/uploads/<uuid>.jpg` path.
+   - ID documents go only through `uploadVerificationFile()` to private storage: never `POST /uploads`, never a URL in the page.
+8. **Privacy in the UI.** `phone` and `whatsappNumber` are optional by design: the API omits a buyer's number. Render WhatsApp actions only when a number is present.
+9. **Security headers live in `next.config.ts`.** Keep `X-Frame-Options`, CSP `frame-ancestors`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` on every page.
 
 ## Design rules you must not break
 
@@ -82,19 +127,28 @@ Full system in `DESIGN.md`. The rules people get wrong:
 
 ## Content and honesty rules
 
-- All people, shops, listings, reviews and chats are **fictional seed data**; the footer says so. Keep it that way.
+- All people, shops, listings, reviews and chats are **fictional seed data** (loaded by the API's seed script); the footer says so. Keep it that way.
 - **Never invent commercial or factual claims**: no user counts, conversion stats, "3x more sales", plan prices or limits the product hasn't decided. Use a clearly marked placeholder and tell the user.
-- Cover art is procedural (`Cover`) because there is no photo library. When real uploads arrive, render the image and keep `Cover` as the fallback.
+- Cover art is procedural (`Cover`) unless a record has a photo; `Cover` renders `image` when present and falls back to the procedural art.
 - Sokoni takes no payments. Don't add checkout, card fields or payment claims unless the product decides to.
 
 ## Verifying UI changes
 
-1. Run the dev server (desktop app: `preview_start` with `sokoni-dev`).
+1. Run the API (`../Monorepo Backend`: `npm run start:dev`), then the dev server (desktop app: `preview_start` with `sokoni-dev`).
 2. Check both shells: desktop (≥1024px, library sidebar, main pane scrolls internally) and phone (≤640px, window scroll, bottom tab bar). Horizontal overflow at 375px must be zero (`document.documentElement.scrollWidth === 375`).
-3. Exercise the state you touched: saved/followed, local post appearing in Fresh listings and its category, mark-as-sold removing it from feeds, messages and the chat bar.
+3. Check signed out and signed in (see Commands). Then exercise the state you touched: saved/followed, a new post appearing in Just listed and its category, mark-as-sold removing it from feeds, messages and the chat bar. Confirm each change through the API (for example `fetch('/api/me/library')`), not just the screen.
 4. A hidden browser tab doesn't run IntersectionObserver, so the sticky entity bar can only be verified in a visible or headless browser.
-5. `npx tsc --noEmit && npm run lint && npm run build` before calling anything done.
+5. `npx tsc --noEmit && npm run lint && npm test && npm run build` before calling anything done.
+6. Testing writes to the dev database? Reset it afterwards from the API project with `npm run db:seed`.
 
 ## Roadmap hooks (not built yet)
 
-Real auth, Prisma + Postgres, server-side photo storage (photos are local data URLs today), DNS/SSL verification for custom domains (UI exists, capped at `PENDING`), plan billing, and server-side search. Each one should replace a store's internals, not its call sites.
+- **SMS delivery** for sign-in codes. Today a development API shows the code on screen.
+- **Postgres** instead of SQLite, and **object storage** for photos (local disk today).
+- **Live chat push.** The chat store polls today.
+- **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
+- **Plan billing.**
+- **Moderation screens.** The `/admin` verification endpoints exist, with no UI.
+- **Leaving reviews.** `POST /users/:id/reviews` exists, with no form.
+
+Each one belongs behind the API, or in `lib/api` and `lib/chat-store.ts`, not in components.

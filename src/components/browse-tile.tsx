@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Category } from "@/lib/types";
-import { categoryMeta } from "@/lib/mock-data";
+import { categoryMeta } from "@/lib/categories";
 import { seedColor } from "@/lib/placeholder";
 import { Cover } from "@/components/ui/cover";
 

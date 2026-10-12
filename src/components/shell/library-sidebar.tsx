@@ -4,15 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Bookmark, FilePlus2, PackagePlus, Pin, Plus, Search, Store, X } from "lucide-react";
-import { currentUser, formatPrice } from "@/lib/mock-data";
-import {
-  getAllMergedListings,
-  getAllMergedStorefronts,
-  getMergedListingsBySeller,
-  getMergedStorefrontByOwnerId,
-  useSellerData,
-} from "@/lib/seller-store";
-import { useLibrary } from "@/lib/library-store";
+import type { Listing } from "@/lib/types";
+import { formatPrice } from "@/lib/format";
+import { useLibrary, useSession } from "@/lib/session";
+import { useApiData } from "@/lib/api/client";
 import { Avatar, Cover, SavedArt } from "@/components/ui/cover";
 import { Menu } from "@/components/ui/menu";
 import { buttonStyles, chipStyles, iconButtonStyles } from "@/components/ui/button";
@@ -50,40 +45,27 @@ export const LIBRARY_FILTERS: { id: Exclude<Filter, null>; label: string }[] = [
 /** Rows for Your Library, shared by the desktop sidebar and the mobile /library page. */
 export function useLibraryRows(filter: Filter, query: string) {
   const library = useLibrary();
-  const local = useSellerData();
-  const myShop = getMergedStorefrontByOwnerId(currentUser.id, local);
-  const allListings = getAllMergedListings(local);
-  const allShops = getAllMergedStorefronts(local);
+  const { me, myShop } = useSession();
+  // Your ads load only when that filter is open; everything else came with the page.
+  const myAds = useApiData<Listing[]>(me && filter === "posts" ? "/me/listings" : null);
 
-  const savedRows: Row[] = library.saved.flatMap((entry) => {
-    const listing = allListings.find((l) => l.id === entry.id);
-    if (!listing) return [];
-    return [
-      {
-        key: `l-${listing.id}`,
-        href: `/listing/${listing.id}`,
-        title: listing.title,
-        subtitle: `${formatPrice(listing.price, listing.currency)} · ${listing.location.city}`,
-        art: <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-12" decorative />,
-        at: entry.at,
-      },
-    ];
-  });
+  const savedRows: Row[] = library.saved.map(({ listing, at }) => ({
+    key: `l-${listing.id}`,
+    href: `/listing/${listing.id}`,
+    title: listing.title,
+    subtitle: `${formatPrice(listing.price, listing.currency)} · ${listing.location.city}`,
+    art: <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-12" decorative />,
+    at,
+  }));
 
-  const shopRows: Row[] = library.following.flatMap((entry) => {
-    const shop = allShops.find((s) => s.id === entry.id);
-    if (!shop) return [];
-    return [
-      {
-        key: `s-${shop.id}`,
-        href: `/s/${shop.slug}`,
-        title: shop.name,
-        subtitle: `Shop · ${shop.city.split(",")[0]}`,
-        art: <Avatar seed={shop.id} name={shop.name} size={48} />,
-        at: entry.at,
-      },
-    ];
-  });
+  const shopRows: Row[] = library.following.map(({ storefront: shop, at }) => ({
+    key: `s-${shop.id}`,
+    href: `/s/${shop.slug}`,
+    title: shop.name,
+    subtitle: `Shop · ${shop.city.split(",")[0]}`,
+    art: <Avatar seed={shop.id} name={shop.name} size={48} />,
+    at,
+  }));
 
   const pinned: Row[] = [
     {
@@ -108,7 +90,7 @@ export function useLibraryRows(filter: Filter, query: string) {
       : []),
   ];
 
-  const postRows: Row[] = getMergedListingsBySeller(currentUser.id, local).map((listing) => ({
+  const postRows: Row[] = (myAds.data ?? []).map((listing) => ({
     key: `p-${listing.id}`,
     href: `/listing/${listing.id}`,
     title: listing.title,
@@ -126,7 +108,7 @@ export function useLibraryRows(filter: Filter, query: string) {
   if (needle) rows = rows.filter((r) => r.title.toLowerCase().includes(needle));
 
   const isEmpty = savedRows.length === 0 && shopRows.length === 0;
-  return { rows, pinned, isEmpty, needle };
+  return { rows, pinned, isEmpty, needle, signedIn: !!me, loadingPosts: myAds.loading };
 }
 
 export function LibrarySidebar() {
@@ -134,7 +116,7 @@ export function LibrarySidebar() {
   const [filter, setFilter] = useState<Filter>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const { rows, pinned, isEmpty, needle } = useLibraryRows(filter, query);
+  const { rows, pinned, isEmpty, needle, signedIn, loadingPosts } = useLibraryRows(filter, query);
   const myShop = pinned.some((r) => r.key === "my-shop");
 
   return (
@@ -167,7 +149,7 @@ export function LibrarySidebar() {
         />
       </div>
 
-      {!isEmpty && (
+      {signedIn && !isEmpty && (
         <div className="collapsed:hidden">
           <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none]">
             {filter && (
@@ -222,11 +204,20 @@ export function LibrarySidebar() {
       )}
 
       <div className="pane-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {isEmpty && !filter ? (
+        {!signedIn ? (
+          <div className="space-y-4 px-2 pt-2 collapsed:hidden">
+            <PromptCard
+              title="Keep what you like"
+              body="Sign in to save listings and follow shops — they wait for you here, on any device."
+              href={`/signin?next=${encodeURIComponent(pathname)}`}
+              cta="Sign in"
+            />
+          </div>
+        ) : isEmpty && !filter ? (
           <div className="space-y-4 px-2 pt-2 collapsed:hidden">
             <PromptCard
               title="Save listings you like"
-              body="Tap the plus on any listing and it waits for you here."
+              body="Tap the bookmark on any listing and it waits for you here."
               href="/listings/FOR_SALE"
               cta="Browse listings"
             />
@@ -240,7 +231,7 @@ export function LibrarySidebar() {
         ) : null}
 
         <ul className="flex flex-col">
-          {(isEmpty && !filter ? pinned : rows).map((row) => {
+          {(!signedIn ? [] : isEmpty && !filter ? pinned : rows).map((row) => {
             const active = pathname === row.href;
             return (
               <li key={row.key}>
@@ -268,7 +259,7 @@ export function LibrarySidebar() {
         {needle && rows.length === 0 && (
           <p className="px-2 py-6 text-center text-sm text-subdued collapsed:hidden">Nothing saved matches “{query}”.</p>
         )}
-        {filter === "posts" && rows.length === 0 && !needle && (
+        {filter === "posts" && rows.length === 0 && !needle && !loadingPosts && (
           <p className="px-2 py-6 text-sm text-subdued collapsed:hidden">
             You haven&apos;t posted anything yet.{" "}
             <Link href="/post" className="font-bold text-fg underline-offset-2 hover:underline">

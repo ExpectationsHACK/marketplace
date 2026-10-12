@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import type { Listing } from "@/lib/types";
-import { formatPrice, getUserById } from "@/lib/mock-data";
+import { formatPrice } from "@/lib/format";
 import { Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
@@ -21,7 +21,7 @@ const statusLabel: Partial<Record<Listing["status"], string>> = {
  * sits above it so no interactive elements nest.
  */
 export function ListingCard({ listing }: { listing: Listing }) {
-  const seller = getUserById(listing.sellerId);
+  const { seller } = listing;
   const status = statusLabel[listing.status];
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
@@ -41,7 +41,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
           </span>
         )}
         <div className="absolute right-2 top-2">
-          <SaveButton listingId={listing.id} title={listing.title} variant="corner" />
+          <SaveButton listing={listing} variant="corner" />
         </div>
       </div>
       <p className="tabular text-lg font-bold leading-tight text-fg">{formatPrice(listing.price, listing.currency)}</p>
@@ -58,9 +58,9 @@ export function ListingCard({ listing }: { listing: Listing }) {
         <span className="truncate">{listing.location.city}</span>
       </p>
       <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-subdued">
-        {seller && <TrustRing score={seller.trustScore} verified={seller.verified} size={14} stroke={2.5} />}
-        <span className="truncate">{seller ? seller.name : "Seller"}</span>
-        {seller?.verified && <VerifiedBadge size={14} label="Verified seller" />}
+        <TrustRing score={seller.trustScore} verified={seller.verified} size={14} stroke={2.5} />
+        <span className="truncate">{seller.name}</span>
+        {seller.verified && <VerifiedBadge size={14} label="Verified seller" />}
       </p>
     </article>
   );

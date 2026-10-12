@@ -1,0 +1,82 @@
+# Sokoni — system overview (from the web app's side)
+
+Sokoni is two applications: this Next.js web app and the NestJS API in `../Monorepo Backend`. The API repo has its own `SYSTEM.md`, written from its side: modules, data model, configuration and production checklist. Read both for the whole picture.
+
+```
+ Browser ──HTTPS──▶ Web app (this repo, Next.js 16.4) ──HTTP, private network──▶ API (NestJS) ──▶ DB, files
+                      │
+                      ├─ pages ............ Server Components; fetch from the API per request (lib/api/server.ts)
+                      ├─ /api/* ........... proxy for the browser; adds Bearer from the cookie (app/api/[...path])
+                      ├─ /auth/session .... sign in (sets the httpOnly cookie) / sign out (clears it)
+                      └─ /uploads/* ....... public photos, fetched from the API (app/uploads/[...path])
+```
+
+**The browser only ever talks to this app.** That one rule gives the system its shape:
+
+- **One origin, so no CORS.** The API needs no public address and can sit on a private network.
+- **The session token never reaches page scripts.** It lives in an httpOnly cookie that only this server reads.
+- **Everything the browser can do is visible in four places:** pages, `/api/*`, `/auth/session` and `/uploads/*`.
+
+## How a page is made
+
+1. A request arrives. The root layout calls `getSessionOrNull()`, which fetches `/me`, `/me/storefront` and `/me/library` in parallel when a session cookie exists.
+2. The page's Server Component fetches what it shows with `api()` or `apiOrNull()`. Nothing is cached across requests, because listings sell and chats move. React `cache()` dedupes repeats within one render, for example between a page and its `generateMetadata`.
+3. HTML arrives personalised: your saved bookmarks are already filled and your own shop says "Edit shop". `SessionProvider` hands the session to Client Components.
+4. **Client-side reads are few on purpose:**
+   - the chat store polls `/api/conversations` every 20 seconds, and an open thread every 8, only while the tab is visible;
+   - `useApiData()` makes small lazy reads, such as the sidebar's "My ads".
+
+**Every page renders per request.** The build never calls the API, and a down API shows `app/error.tsx` ("We couldn't load this page") rather than a blank screen.
+
+## How a change is made
+
+| Change | Path |
+| --- | --- |
+| Save, follow, recently viewed | Optimistic in `lib/session.tsx`, then `PUT`/`DELETE`/`POST` via `/api`; rolled back with a toast on failure |
+| Post a listing or product, edit a shop, mark sold, renew | `api()` from `lib/api/client.ts`, then `router.refresh()` to re-render server data |
+| Send a message | Shown at once as "Sending…", confirmed by the API, then the chat list refreshes |
+| Upload a photo | Shrunk in the browser (1080px JPEG, which also drops GPS metadata), `POST /api/uploads`; the returned `/uploads/<uuid>.jpg` path goes in the record |
+| Verify identity | ID and selfie go straight to `POST /api/me/verification/id-document` and `/selfie` (private storage, no URL), then `/submit` |
+
+## Sessions
+
+1. **Sign in** at `/signin`: phone number, then the 6-digit code, then your name the first time.
+   - The code request goes through `/api/auth/otp/request`; the proxy never attaches an old session to `auth/*` calls.
+   - The code itself goes to **`/auth/session`**. It calls the API, stores the token in the cookie, and returns only the user. The proxy refuses `/api/auth/otp/verify`, so page scripts can't fetch a token.
+   - Then a full page load to `next`, which `safeNext()` keeps on this site.
+2. **The cookie:**
+   - It's `sokoni_session`, or `__Host-sokoni_session` in production.
+   - It's httpOnly and `SameSite=Lax`; it's `Secure` in production.
+   - It lives exactly as long as the token: 7 days.
+3. **A dead session is handled, not fatal.** When the API refuses a token (the account was deleted, the secret rotated), server fetches and the proxy retry signed out, pages still render, and the cookie is cleared.
+4. **Sign out:** `DELETE /auth/session`, then a full reload, so client stores (chats, library) can't keep the last person's data.
+
+## Security (web app side)
+
+| Concern | What's in place |
+| --- | --- |
+| Token theft by scripts | httpOnly cookie; the token is never in a response body or JS |
+| CSRF | `SameSite=Lax`, plus an Origin check on every write through `/api` and `/auth/session` (`fromThisSite`: other sites and the opaque `null` origin get 403) |
+| Open redirects after sign-in | `safeNext()` parses `next` like a browser would and keeps only same-site paths (tabs and newlines can't smuggle in `//evil.example`) |
+| Clickjacking, sniffing, referrer leaks | `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (no camera/mic/location APIs), HSTS in production; `X-Powered-By` off |
+| Proxy abuse | Fixed upstream host; refuses `.`/`..`/slash-smuggling segments, the API docs, and the token route; forwards only `accept`, `content-type` and `accept-language` |
+| Uploaded files | `/uploads/*` serves only `<uuid>.<jpg|png|webp>` names, with `nosniff` and `CSP: default-src 'none'; sandbox` |
+| XSS | React escaping everywhere; no `dangerouslySetInnerHTML` except two static inline scripts in the layout; WhatsApp links built from digits only |
+| Rate limits | The client's IP is forwarded (`X-Forwarded-For`, last hop) so the API limits each visitor |
+
+**Still to do:**
+
+- A nonce-based `script-src` CSP. Inline scripts make it a project of its own.
+- **A deployment requirement:** run behind a proxy that appends `X-Forwarded-For`. Exposed directly, a client could set its own and dodge per-IP limits; the API's per-number limits on sign-in codes still hold.
+
+## Configuration
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `SOKONI_API_URL` | `http://localhost:4000` | Read by this server only (no `NEXT_PUBLIC_`). In production, the API's private address |
+
+## Tests and checks
+
+- `npm test` runs Vitest on the security-critical code: the proxy, the session route, the uploads route, `safeNext`, `fromThisSite`, `clientIp` and error mapping.
+- `npx tsc --noEmit`, `npm run lint` and `npm run build` must stay green.
+- UI changes are verified in the browser against a running API (see `CLAUDE.md`, "Verifying UI changes").

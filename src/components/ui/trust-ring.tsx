@@ -1,4 +1,4 @@
-import { trustLabel } from "@/lib/mock-data";
+import { trustLabel } from "@/lib/format";
 
 // Sokoni's signature element: a seller's 0–100 trust score drawn as a ring.
 // Green when highly trusted, amber while trust is building, gray when new.

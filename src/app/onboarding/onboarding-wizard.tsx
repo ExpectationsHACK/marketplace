@@ -1,26 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Link2 } from "lucide-react";
 import type { Storefront } from "@/lib/types";
-import { currentUser } from "@/lib/mock-data";
 import { seedColor } from "@/lib/placeholder";
-import { createStorefront, slugify } from "@/lib/seller-store";
+import { SHOP_CATEGORIES } from "@/lib/categories";
+import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/errors";
 import { ShopArt } from "@/components/ui/cover";
 import { buttonStyles, chipStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
 import { WizardDone, WizardFrame } from "@/components/wizard-frame";
 import { WhatsAppGlyph } from "@/components/whatsapp-button";
 import { copyText } from "@/components/library-actions";
-
-const SHOP_CATEGORIES = [
-  "Fashion & Fabric",
-  "Beauty & Wellness",
-  "Sneakers & Streetwear",
-  "Electronics",
-  "Food & Groceries",
-  "Home & Living",
-];
 
 const STEP_TITLES = ["Tell us about your shop", "Where should orders go?", "Introduce your shop"];
 
@@ -28,7 +21,19 @@ function digits(value: string) {
   return value.replace(/\D/g, "");
 }
 
-export function OnboardingWizard() {
+/** Preview of the link the server will assign (it adds -2, -3… if the name is taken). */
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 60);
+}
+
+export function OnboardingWizard({ existingShop }: { existingShop: Storefront | null }) {
+  const router = useRouter();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [category, setCategory] = useState(SHOP_CATEGORIES[0]);
@@ -56,17 +61,22 @@ export function OnboardingWizard() {
     setSubmitting(true);
     setError(null);
     try {
-      const storefront = await createStorefront({
-        ownerId: currentUser.id,
-        name: name.trim(),
-        bio: bio.trim(),
-        whatsappNumber: whatsapp.trim(),
-        category,
-        city: city.trim(),
+      const storefront = await api<Storefront>("/storefronts", {
+        method: "POST",
+        body: {
+          name: name.trim(),
+          ...(bio.trim() ? { bio: bio.trim() } : {}),
+          whatsappNumber: whatsapp.trim(),
+          category,
+          city: city.trim(),
+        },
       });
       setCreated(storefront);
-    } catch {
-      setError("We couldn't create your shop. Check your connection and try again.");
+      // The shell (account menu, sidebar, Post) learns about the new shop.
+      router.refresh();
+    } catch (err) {
+      if (isUnauthorized(err)) return goToSignIn();
+      setError(errorMessage(err, "We couldn't create your shop. Check your connection and try again."));
     } finally {
       setSubmitting(false);
     }
@@ -87,8 +97,7 @@ export function OnboardingWizard() {
             <span className="sr-only">— copy link</span>
           </button>
           <p className="mt-4 text-subdued">
-            Share the link anywhere. Customers browse your catalog and order straight into your WhatsApp. (In this demo your shop
-            lives in this browser.)
+            Share the link anywhere. Customers browse your catalog and order straight into your WhatsApp.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/post?mode=product" className={buttonStyles("primary", "md")}>
@@ -99,6 +108,25 @@ export function OnboardingWizard() {
             </Link>
           </div>
         </WizardDone>
+      </div>
+    );
+  }
+
+  // One shop per person. (Checked after `created`: the refresh that follows
+  // opening a shop must still show the success screen above.)
+  if (existingShop) {
+    return (
+      <div className="max-w-xl rounded-lg bg-surface p-6">
+        <h2 className="text-xl font-bold">You already run {existingShop.name}</h2>
+        <p className="mt-2 text-subdued">Each person has one shop, so buyers always know who they&apos;re dealing with.</p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/dashboard/storefront" className={buttonStyles("primary", "md")}>
+            Manage your shop
+          </Link>
+          <Link href={`/s/${existingShop.slug}`} className={buttonStyles("outline", "md")}>
+            View your shop
+          </Link>
+        </div>
       </div>
     );
   }

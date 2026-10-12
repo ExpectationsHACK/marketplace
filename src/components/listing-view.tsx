@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { Clock, Ellipsis, Flag, Link2, MapPin, MessageCircle, Search, Star, User } from "lucide-react";
-import type { Listing, Storefront, User as Person } from "@/lib/types";
-import { categoryMeta, formatPrice, timeAgo, trustLabel } from "@/lib/mock-data";
+import type { Listing, Profile, Storefront } from "@/lib/types";
+import { categoryMeta } from "@/lib/categories";
+import { formatPrice, timeAgo, trustLabel } from "@/lib/format";
+import { useSession } from "@/lib/session";
 import { seedColor } from "@/lib/placeholder";
 import { Avatar, Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
@@ -13,8 +18,8 @@ import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ListingCard } from "@/components/listing-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { RecordView, SaveButton, ShareButton, copyText } from "@/components/library-actions";
-import { toast } from "@/lib/toast-store";
-import { currentUser } from "@/lib/mock-data";
+import { ReportDialog } from "@/components/report-dialog";
+import { goToSignIn } from "@/lib/api/client";
 
 const statusCopy: Partial<Record<Listing["status"], string>> = {
   SOLD: "This item has been sold.",
@@ -26,35 +31,33 @@ const statusCopy: Partial<Record<Listing["status"], string>> = {
  * A listing's page in Spotify's album grammar: cover beside a huge title,
  * an action bar (WhatsApp is the white primary; in-app chat beside it),
  * then the details, the seller's trust, and related shelves.
- * Rendered client-side so a seller's local edits (sold, renewed) show here.
  */
 export function ListingView({
   listing,
   seller,
   storefront,
-  rating,
-  reviewCount,
   moreFromSeller,
   related,
 }: {
   listing: Listing;
-  seller: Person | undefined;
-  storefront: Storefront | undefined;
-  rating: number;
-  reviewCount: number;
+  /** The seller's full profile; null only if the account has gone. */
+  seller: Profile | null;
+  storefront: Storefront | null;
   moreFromSeller: Listing[];
   related: Listing[];
 }) {
+  const { me } = useSession();
+  const [reporting, setReporting] = useState(false);
   const category = categoryMeta[listing.category];
   const live = listing.status === "ACTIVE";
-  const isMine = listing.sellerId === currentUser.id;
+  const isMine = listing.sellerId === me?.id;
   const whatsappNumber = storefront?.whatsappNumber ?? seller?.phone;
   const place = listing.location.country ? `${listing.location.city}, ${listing.location.country}` : listing.location.city;
   const messageHref = seller ? `/messages?with=${seller.id}&listing=${listing.id}` : "/messages";
 
   return (
     <>
-      <RecordView kind="listing" id={listing.id} />
+      <RecordView entry={{ kind: "listing", id: listing.id, at: new Date().toISOString(), listing }} />
       <EntityPage
         color={seedColor(listing.id)}
         art={<Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="aspect-square w-full" />}
@@ -123,7 +126,7 @@ export function ListingView({
               </Link>
             )}
             <div className="flex items-center gap-2">
-              <SaveButton listingId={listing.id} title={listing.title} />
+              <SaveButton listing={listing} />
               <ShareButton path={`/listing/${listing.id}`} title={listing.title} />
               <Menu
                 label={`More options for ${listing.title}`}
@@ -143,7 +146,7 @@ export function ListingView({
                           label: "Report listing",
                           icon: Flag,
                           divider: true,
-                          onSelect: () => toast("Thanks — our trust team will review this listing"),
+                          onSelect: () => (me ? setReporting(true) : goToSignIn()),
                         },
                       ]
                     : []),
@@ -184,13 +187,7 @@ export function ListingView({
           </div>
 
           {seller && (
-            <SellerCard
-              seller={seller}
-              storefront={storefront}
-              rating={rating}
-              reviewCount={reviewCount}
-              messageHref={isMine ? undefined : messageHref}
-            />
+            <SellerCard seller={seller} storefront={storefront} messageHref={isMine ? undefined : messageHref} />
           )}
         </div>
 
@@ -211,6 +208,7 @@ export function ListingView({
           )}
         </div>
       </EntityPage>
+      <ReportDialog listingId={listing.id} open={reporting} onClose={() => setReporting(false)} />
     </>
   );
 }
@@ -218,16 +216,13 @@ export function ListingView({
 export function SellerCard({
   seller,
   storefront,
-  rating,
-  reviewCount,
   messageHref,
 }: {
-  seller: Person;
-  storefront: Storefront | undefined;
-  rating: number;
-  reviewCount: number;
+  seller: Profile;
+  storefront: Storefront | null;
   messageHref?: string;
 }) {
+  const { rating, reviewCount } = seller;
   const response = seller.responseTime ? seller.responseTime[0].toUpperCase() + seller.responseTime.slice(1) : null;
   return (
     <aside aria-label="Seller" className="h-fit rounded-lg bg-surface p-5">

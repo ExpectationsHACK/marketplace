@@ -1,18 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ExternalLink, Link2, Plus } from "lucide-react";
-import type { Product } from "@/lib/types";
-import { currentUser, formatPrice } from "@/lib/mock-data";
-import {
-  getMergedProductsByStorefront,
-  getMergedStorefrontByOwnerId,
-  isHydrated,
-  updateProduct,
-  updateStorefront,
-  useSellerData,
-} from "@/lib/seller-store";
+import type { Product, Storefront } from "@/lib/types";
+import { formatPrice } from "@/lib/format";
+import { api } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
 import { Avatar, Cover } from "@/components/ui/cover";
 import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
@@ -25,24 +20,25 @@ const PLAN_COPY = {
   BUSINESS: { name: "Business", body: "Unlimited catalog items, priority placement in search, and dedicated support." },
 } as const;
 
-export function StorefrontEditor() {
-  const local = useSellerData();
-  const storefront = getMergedStorefrontByOwnerId(currentUser.id, local);
-
+export function StorefrontEditor({ storefront, catalog }: { storefront: Storefront | null; catalog: Product[] }) {
+  const router = useRouter();
   const [name, setName] = useState(storefront?.name ?? "");
   const [bio, setBio] = useState(storefront?.bio ?? "");
   const [whatsapp, setWhatsapp] = useState(storefront?.whatsappNumber ?? "");
   const [city, setCity] = useState(storefront?.city ?? "");
   const [domain, setDomain] = useState(storefront?.customDomain ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Seed the form once real client data is available. The first render(s)
-  // use the empty pre-hydration snapshot, so the initializers above may hold
-  // seed values; re-sync once past it, and if the storefront itself changes.
+  // When the saved values change on the server (after a save and refresh), take them
+  // as the new baseline. A refresh caused by something else, like a stock toggle,
+  // leaves these fields alone, so unsaved typing survives it.
   // Adjusted during render, per React's guidance for derived state.
-  const [syncedKey, setSyncedKey] = useState<string | null>(null);
-  const key = storefront && isHydrated(local) ? storefront.id : null;
-  if (storefront && key && key !== syncedKey) {
+  const key = storefront
+    ? JSON.stringify([storefront.id, storefront.name, storefront.bio, storefront.whatsappNumber, storefront.city, storefront.customDomain ?? ""])
+    : null;
+  const [syncedKey, setSyncedKey] = useState(key);
+  if (storefront && key !== syncedKey) {
     setSyncedKey(key);
     setName(storefront.name);
     setBio(storefront.bio);
@@ -63,7 +59,6 @@ export function StorefrontEditor() {
     );
   }
 
-  const catalog = getMergedProductsByStorefront(storefront.id, local);
   const dirty =
     name !== storefront.name || bio !== storefront.bio || whatsapp !== storefront.whatsappNumber || city !== storefront.city;
   const plan = PLAN_COPY[storefront.plan];
@@ -73,9 +68,16 @@ export function StorefrontEditor() {
     event.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
+    setError(null);
     try {
-      await updateStorefront(storefront!.id, { name: name.trim(), bio, whatsappNumber: whatsapp, city });
+      await api(`/storefronts/${encodeURIComponent(storefront!.id)}`, {
+        method: "PATCH",
+        body: { name: name.trim(), bio, whatsappNumber: whatsapp, city: city.trim() },
+      });
       toast("Shop details saved");
+      router.refresh();
+    } catch (err) {
+      setError(errorMessage(err, "We couldn't save your shop. Try again."));
     } finally {
       setSaving(false);
     }
@@ -85,11 +87,13 @@ export function StorefrontEditor() {
     event.preventDefault();
     const value = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     setDomain(value);
-    await updateStorefront(storefront!.id, {
-      customDomain: value || undefined,
-      domainStatus: value ? "PENDING" : "NONE",
-    });
-    toast(value ? `${value} reserved — verification pending` : "Custom domain removed");
+    try {
+      await api(`/storefronts/${encodeURIComponent(storefront!.id)}`, { method: "PATCH", body: { customDomain: value || null } });
+      toast(value ? `${value} reserved — verification pending` : "Custom domain removed");
+      router.refresh();
+    } catch (err) {
+      toast(errorMessage(err, "We couldn't save that domain. Try again."));
+    }
   }
 
   return (
@@ -170,6 +174,7 @@ export function StorefrontEditor() {
                 <input id="shop-city" value={city} onChange={(e) => setCity(e.target.value)} className={`${inputStyles} ${fieldHeight}`} />
               </div>
             </div>
+            {error && <p className="text-sm text-negative">{error}</p>}
             <button type="submit" disabled={saving || !dirty || !name.trim()} className={buttonStyles("primary", "md")}>
               {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
             </button>
@@ -247,21 +252,38 @@ export function StorefrontEditor() {
 }
 
 function ProductRow({ product }: { product: Product }) {
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [price, setPrice] = useState(String(product.price));
+  const [busy, setBusy] = useState(false);
+
+  async function update(patch: Partial<Pick<Product, "inStock" | "price">>, done: string) {
+    setBusy(true);
+    try {
+      await api(`/products/${encodeURIComponent(product.id)}`, { method: "PATCH", body: patch });
+      toast(done);
+      router.refresh();
+      return true;
+    } catch (err) {
+      toast(errorMessage(err, "That didn't save. Try again."));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleStock() {
-    await updateProduct(product.id, { inStock: !product.inStock });
-    toast(product.inStock ? `${product.title} marked out of stock` : `${product.title} is back in stock`);
+    await update(
+      { inStock: !product.inStock },
+      product.inStock ? `${product.title} marked out of stock` : `${product.title} is back in stock`,
+    );
   }
 
   async function savePrice(event: React.FormEvent) {
     event.preventDefault();
     const value = Number(price);
     if (!Number.isFinite(value) || value < 0) return;
-    await updateProduct(product.id, { price: Math.round(value) });
-    setEditing(false);
-    toast("Price updated");
+    if (await update({ price: Math.round(value) }, "Price updated")) setEditing(false);
   }
 
   return (
@@ -316,6 +338,7 @@ function ProductRow({ product }: { product: Product }) {
         type="button"
         role="switch"
         aria-checked={product.inStock}
+        disabled={busy}
         onClick={toggleStock}
         className="flex items-center gap-2 text-sm text-subdued"
       >

@@ -3,15 +3,8 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Plus, Search, ShieldCheck, Store } from "lucide-react";
-import { categories, categoryMeta, currentUser, getUserById } from "@/lib/mock-data";
-import {
-  getAllMergedListings,
-  getAllMergedStorefronts,
-  getMergedStorefrontByOwnerId,
-  isLive,
-  useSellerData,
-} from "@/lib/seller-store";
-import { useLibrary } from "@/lib/library-store";
+import type { CategoryInfo, Listing, Storefront } from "@/lib/types";
+import { useLibrary, useSession } from "@/lib/session";
 import { Cover } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { WhatsAppGlyph } from "@/components/whatsapp-button";
@@ -32,48 +25,43 @@ interface Tile {
 // Deep green wash: reads as "market", and sits behind every category color.
 const DEFAULT_TINT = "#0f5132";
 
-export function HomeFeed() {
-  const local = useSellerData();
+export function HomeFeed({
+  listings,
+  shops,
+  categories,
+}: {
+  /** The newest live listings. */
+  listings: Listing[];
+  shops: Storefront[];
+  categories: CategoryInfo[];
+}) {
+  const { myShop } = useSession();
   const library = useLibrary();
   const [hoverTint, setHoverTint] = useState<string | null>(null);
 
-  const listings = getAllMergedListings(local).filter(isLive);
-  const shops = getAllMergedStorefronts(local);
-  const myShop = getMergedStorefrontByOwnerId(currentUser.id, local);
   const homeCity = (myShop?.city ?? "Lagos").split(",")[0];
 
   // --- Category tiles: the fastest way in, with live counts -------------------
-  const countFor = (cat: string) => listings.filter((l) => l.category === cat).length;
-  const tiles: Tile[] = categories.map((cat) => {
-    const meta = categoryMeta[cat];
-    return {
-      key: cat,
-      href: `/listings/${cat}`,
-      title: meta.label,
-      subtitle: `${countFor(cat)} ${countFor(cat) === 1 ? "listing" : "listings"}`,
-      color: meta.color,
-      art: <Cover seed={cat} title={meta.label} category={cat} color={meta.color} className="size-full" rounded="" decorative />,
-    };
-  });
+  const tiles: Tile[] = categories.map((cat) => ({
+    key: cat.key,
+    href: `/listings/${cat.key}`,
+    title: cat.label,
+    subtitle: `${cat.liveCount} ${cat.liveCount === 1 ? "listing" : "listings"}`,
+    color: cat.color,
+    art: <Cover seed={cat.key} title={cat.label} category={cat.key} color={cat.color} className="size-full" rounded="" decorative />,
+  }));
   const tint = hoverTint ?? DEFAULT_TINT;
 
   // --- Shelves --------------------------------------------------------------
   // Featured picks first, then the rest by seller trust — matches the shelf's promise.
-  const trustOf = (sellerId: string) => getUserById(sellerId)?.trustScore ?? 0;
   const featured = [...listings]
-    .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || trustOf(b.sellerId) - trustOf(a.sellerId))
+    .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || b.seller.trustScore - a.seller.trustScore)
     .slice(0, 8);
   const fresh = [...listings].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   const nearby = listings.filter((l) => l.location.city === homeCity);
   const hire = listings.filter((l) => l.category === "SERVICES" || l.category === "GIGS");
-  const recentlyViewed = library.recent
-    .map((entry) =>
-      entry.kind === "listing"
-        ? { kind: "listing" as const, listing: getAllMergedListings(local).find((l) => l.id === entry.id) }
-        : { kind: "shop" as const, shop: shops.find((s) => s.id === entry.id) },
-    )
-    .filter((e) => (e.kind === "listing" ? e.listing : e.shop));
-  const followed = library.following.map((f) => shops.find((s) => s.id === f.id)).filter((s) => s !== undefined);
+  const recentlyViewed = library.recent;
+  const followed = library.following.map((f) => f.storefront);
   return (
     <div className="relative isolate">
       <div
@@ -153,9 +141,9 @@ export function HomeFeed() {
               <Shelf title="Recently viewed">
                 {recentlyViewed.map((entry) =>
                   entry.kind === "listing" ? (
-                    <ListingCard key={`l-${entry.listing!.id}`} listing={entry.listing!} />
+                    <ListingCard key={`l-${entry.id}`} listing={entry.listing} />
                   ) : (
-                    <ShopCard key={`s-${entry.shop!.id}`} storefront={entry.shop!} />
+                    <ShopCard key={`s-${entry.id}`} storefront={entry.storefront} />
                   ),
                 )}
               </Shelf>

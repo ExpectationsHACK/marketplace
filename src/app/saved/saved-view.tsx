@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { Bookmark, CircleCheck, Clock } from "lucide-react";
-import { currentUser, formatPrice, getUserById } from "@/lib/mock-data";
-import { getAllMergedListings, useSellerData } from "@/lib/seller-store";
-import { toggleSaved, useLibrary } from "@/lib/library-store";
+import { formatPrice } from "@/lib/format";
+import { useLibrary, useLibraryActions, useSession } from "@/lib/session";
 import { toast } from "@/lib/toast-store";
 import { Avatar, Cover, SavedArt } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
@@ -24,12 +23,10 @@ function savedAgo(iso: string) {
 
 /** Sokoni's "Liked Songs": every saved listing as one sortable track list. */
 export function SavedView() {
+  const { me } = useSession();
   const library = useLibrary();
-  const local = useSellerData();
-  const all = getAllMergedListings(local);
-  const rows = library.saved
-    .map((entry) => ({ entry, listing: all.find((l) => l.id === entry.id) }))
-    .filter((r) => r.listing !== undefined);
+  const { toggleSaved } = useLibraryActions();
+  const rows = library.saved;
 
   return (
     <EntityPage
@@ -38,10 +35,12 @@ export function SavedView() {
       title="Saved items"
       meta={
         <>
-          <span className="inline-flex items-center gap-1.5 font-bold">
-            <Avatar seed={currentUser.id} name={currentUser.name} size={24} />
-            {currentUser.name}
-          </span>
+          {me && (
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <Avatar seed={me.id} name={me.name} size={24} />
+              {me.name}
+            </span>
+          )}
           <Dot />
           <span>
             {rows.length} {rows.length === 1 ? "listing" : "listings"}
@@ -59,7 +58,7 @@ export function SavedView() {
           <div className="flex flex-col items-center py-16 text-center">
             <Bookmark className="size-14 text-fg" strokeWidth={1.25} aria-hidden />
             <h2 className="mt-6 text-[2rem] font-bold tracking-[-0.03em]">Listings you save will show up here</h2>
-            <p className="mt-2 text-subdued">Tap the plus on any listing to save it.</p>
+            <p className="mt-2 text-subdued">Tap the bookmark on any listing to save it.</p>
             <Link href="/search" className={buttonStyles("primary", "md", "mt-8")}>
               Browse listings
             </Link>
@@ -96,9 +95,9 @@ export function SavedView() {
               <tr aria-hidden>
                 <td className="h-4 p-0" />
               </tr>
-              {rows.map(({ entry, listing }, i) => {
-                const l = listing!;
-                const seller = getUserById(l.sellerId);
+              {rows.map((entry, i) => {
+                const l = entry.listing;
+                const { seller } = l;
                 const gone = l.status !== "ACTIVE";
                 return (
                   <tr key={l.id} className="group text-subdued transition-colors hover:bg-tint">
@@ -111,8 +110,8 @@ export function SavedView() {
                             {l.title}
                           </span>
                           <span className="flex items-center gap-1 truncate text-sm">
-                            {seller?.verified && <VerifiedBadge size={13} label="Verified seller" />}
-                            {seller?.name ?? "Seller"}
+                            {seller.verified && <VerifiedBadge size={13} label="Verified seller" />}
+                            {seller.name}
                             {gone && <span className="text-warning"> · {l.status.toLowerCase()}</span>}
                           </span>
                         </span>
@@ -128,8 +127,7 @@ export function SavedView() {
                         type="button"
                         aria-label={`Remove ${l.title} from Saved`}
                         onClick={async () => {
-                          await toggleSaved(l.id);
-                          toast("Removed from saved items");
+                          if ((await toggleSaved(l)) === false) toast("Removed from saved items");
                         }}
                         className={iconButtonStyles("sm", "text-accent hover:text-accent")}
                       >

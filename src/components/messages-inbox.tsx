@@ -3,15 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, MessagesSquare, ShieldCheck } from "lucide-react";
-import { formatPrice, getUserById } from "@/lib/mock-data";
-import {
-  getMergedConversationsForUser,
-  getMergedListingById,
-  isHydrated,
-  openConversation,
-  sendMessage,
-  useSellerData,
-} from "@/lib/seller-store";
+import { formatPrice } from "@/lib/format";
+import { useSession } from "@/lib/session";
+import { errorMessage } from "@/lib/api/errors";
+import { toast } from "@/lib/toast-store";
+import { markRead, openConversation, sendMessage, useChats, useThread } from "@/lib/chat-store";
 import { Avatar, Cover } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -24,45 +20,61 @@ function stamp(iso: string) {
  * Inbox + thread. `withUser`/`listingId` (from ?with=&listing=) open or
  * create the right thread, so "Message" on a listing lands in context.
  */
-export function MessagesInbox({
-  userId,
-  withUser,
-  listingId,
-}: {
-  userId: string;
-  withUser?: string;
-  listingId?: string;
-}) {
-  const local = useSellerData();
-  const conversations = getMergedConversationsForUser(userId, local);
+export function MessagesInbox({ withUser, listingId }: { withUser?: string; listingId?: string }) {
+  const { me } = useSession();
+  const { status, chats } = useChats(!!me);
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
   const [mobileThread, setMobileThread] = useState(false);
   const [draft, setDraft] = useState("");
+  const [opening, setOpening] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
   const openedFor = useRef<string | null>(null);
 
-  // Deep link: open (or start) the thread once real client data is loaded.
+  // Deep link: open (or start) the thread with this person about this listing.
   useEffect(() => {
-    if (!withUser || withUser === userId || !isHydrated(local)) return;
+    if (!me || !withUser || withUser === me.id) return;
     const key = `${withUser}:${listingId ?? ""}`;
     if (openedFor.current === key) return;
     openedFor.current = key;
-    openConversation({ participantIds: [userId, withUser], listingId }).then((c) => {
-      setActiveId(c.id);
-      setMobileThread(true);
-    });
-  }, [withUser, listingId, userId, local]);
+    setOpening(true);
+    openConversation(withUser, listingId)
+      .then((c) => {
+        setActiveId(c.id);
+        setMobileThread(true);
+      })
+      .catch((error) => toast(errorMessage(error, "We couldn't open that chat. Try again.")))
+      .finally(() => setOpening(false));
+  }, [withUser, listingId, me]);
 
-  const active = conversations.find((c) => c.id === activeId) ?? (withUser ? undefined : conversations[0]);
-  const messageCount = active?.messages.length ?? 0;
+  const active = chats.find((c) => c.id === activeId) ?? (withUser ? undefined : chats[0]);
+  const threadState = useThread(active?.id ?? null);
+  const messages = threadState?.thread?.messages ?? [];
+
+  // Opening a thread (a tap, or a deep link) reads it.
+  useEffect(() => {
+    if (activeId && active?.unread && threadState?.status === "ready") markRead(activeId);
+  }, [activeId, active?.unread, threadState?.status]);
 
   // Scroll only the thread, never the page around it.
   useEffect(() => {
     const thread = threadRef.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [active?.id, messageCount, mobileThread]);
+  }, [active?.id, messages.length, mobileThread]);
 
-  if (conversations.length === 0) {
+  if (status === "idle" || status === "loading" || opening) {
+    return <div className="h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] animate-pulse rounded-lg bg-surface" aria-busy aria-label="Loading your chats" />;
+  }
+
+  if (status === "error" && chats.length === 0) {
+    return (
+      <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-16 text-center">
+        <p className="text-xl font-bold">We couldn&apos;t load your chats</p>
+        <p className="mt-1 text-subdued">Check your connection — we&apos;ll keep trying.</p>
+      </div>
+    );
+  }
+
+  if (chats.length === 0) {
     return (
       <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-16 text-center">
         <MessagesSquare className="size-12 text-subdued" strokeWidth={1.25} aria-hidden />
@@ -75,15 +87,20 @@ export function MessagesInbox({
     );
   }
 
-  const other = active ? getUserById(active.participantIds.find((p) => p !== userId) ?? "") : undefined;
-  const listing = active?.listingId ? getMergedListingById(active.listingId, local) : undefined;
+  const other = active?.withUser;
+  const listing = active?.listing;
 
   async function onSend(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || !active) return;
+    if (!body || !active || !me) return;
     setDraft("");
-    await sendMessage(active.id, userId, body);
+    try {
+      await sendMessage(active.id, me.id, body);
+    } catch (error) {
+      setDraft(body);
+      toast(errorMessage(error, "Your message didn't send. Try again."));
+    }
   }
 
   return (
@@ -92,12 +109,9 @@ export function MessagesInbox({
         aria-label="Conversations"
         className={`pane-scroll min-h-0 overflow-y-auto border-line p-2 @3xl/main:border-r ${mobileThread ? "hidden @3xl/main:block" : ""}`}
       >
-        {conversations.map((c) => {
-          const person = getUserById(c.participantIds.find((p) => p !== userId) ?? "");
-          const about = c.listingId ? getMergedListingById(c.listingId, local) : undefined;
-          const last = c.messages[c.messages.length - 1];
+        {chats.map((c) => {
+          const person = c.withUser;
           const selected = c.id === active?.id;
-          const unread = last && last.senderId !== userId;
           return (
             <li key={c.id}>
               <button
@@ -111,17 +125,15 @@ export function MessagesInbox({
                   selected ? "bg-tint-hi" : "hover:bg-tint"
                 }`}
               >
-                {person && <Avatar seed={person.id} name={person.name} size={48} />}
+                <Avatar seed={person.id} name={person.name} size={48} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <span className={`truncate font-semibold ${selected ? "text-accent" : "text-fg"}`}>
-                      {person?.name ?? "Sokoni user"}
-                    </span>
-                    {unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Awaiting your reply" />}
+                    <span className={`truncate font-semibold ${selected ? "text-accent" : "text-fg"}`}>{person.name}</span>
+                    {c.unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
                   </span>
                   <span className="block truncate text-sm text-subdued">
-                    {about ? `${about.title} · ` : ""}
-                    {last?.body ?? "New conversation"}
+                    {c.listing ? `${c.listing.title} · ` : ""}
+                    {c.lastMessage?.body ?? "New conversation"}
                   </span>
                 </span>
               </button>
@@ -171,21 +183,25 @@ export function MessagesInbox({
                 <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden />
                 Meet in a public place and check the item before you pay. Sokoni will never ask for a code or your card PIN in chat.
               </p>
-              {active.messages.length === 0 && (
+              {threadState?.status === "ready" && messages.length === 0 && (
                 <p className="py-6 text-center text-sm text-subdued">Say hello — ask about condition, pickup, or delivery.</p>
               )}
-              {active.messages.map((m) => {
-                const mine = m.senderId === userId;
+              {threadState?.status === "error" && (
+                <p className="py-6 text-center text-sm text-subdued">We couldn&apos;t load these messages. We&apos;ll keep trying.</p>
+              )}
+              {messages.map((m) => {
+                const mine = m.senderId === me?.id;
+                const pending = m.id.startsWith("pending-");
                 return (
                   <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div
                       className={`max-w-[78%] rounded-2xl px-3.5 py-2 ${
                         mine ? "rounded-br-md bg-accent text-on-accent" : "rounded-bl-md bg-surface-hi text-fg"
-                      }`}
+                      } ${pending ? "opacity-70" : ""}`}
                     >
                       <p className="whitespace-pre-line break-words">{m.body}</p>
                       <p className={`mt-1 text-[0.6875rem] ${mine ? "text-black/65" : "text-subdued"}`} suppressHydrationWarning>
-                        {stamp(m.createdAt)}
+                        {pending ? "Sending…" : stamp(m.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -200,6 +216,7 @@ export function MessagesInbox({
               <input
                 id="message-draft"
                 value={draft}
+                maxLength={2000}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={`Message ${other.name.split(" ")[0]}…`}
                 autoComplete="off"

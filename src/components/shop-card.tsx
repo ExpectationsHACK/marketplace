@@ -43,7 +43,7 @@ export function ShopCard({ storefront }: { storefront: Storefront }) {
         {storefront.category} · {storefront.city.split(",")[0]}
       </p>
       <div className="relative z-10 mt-3">
-        <FollowButton storefrontId={storefront.id} name={storefront.name} />
+        <FollowButton storefront={storefront} />
       </div>
     </article>
   );

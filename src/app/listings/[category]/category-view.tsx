@@ -1,51 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { ArrowDownWideNarrow, Check } from "lucide-react";
-import type { Category, Listing } from "@/lib/types";
-import { categories, categoryMeta, getUserById } from "@/lib/mock-data";
-import { getAllMergedListings, isLive, useSellerData } from "@/lib/seller-store";
+import type { Category, Listing, Page } from "@/lib/types";
+import { categories, categoryMeta } from "@/lib/categories";
 import { buttonStyles, chipStyles } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ListingCard } from "@/components/listing-card";
 import { pagePad } from "@/components/shelf";
+import { SORTS, type Sort } from "./sorts";
 
-type Sort = "newest" | "price-asc" | "price-desc" | "trust";
-
-const SORTS: { id: Sort; label: string }[] = [
-  { id: "newest", label: "Newest" },
-  { id: "price-asc", label: "Price: low to high" },
-  { id: "price-desc", label: "Price: high to low" },
-  { id: "trust", label: "Most trusted seller" },
-];
-
-// Unpriced listings ("contact for price") sink to the end of price sorts.
-function compare(sort: Sort) {
-  return (a: Listing, b: Listing) => {
-    if (sort === "newest") return a.createdAt < b.createdAt ? 1 : -1;
-    if (sort === "trust") return (getUserById(b.sellerId)?.trustScore ?? 0) - (getUserById(a.sellerId)?.trustScore ?? 0);
-    const pa = a.price ?? (sort === "price-asc" ? Infinity : -Infinity);
-    const pb = b.price ?? (sort === "price-asc" ? Infinity : -Infinity);
-    return sort === "price-asc" ? pa - pb : pb - pa;
-  };
+interface Filters {
+  city: string | null;
+  verifiedOnly: boolean;
+  sort: Sort;
 }
 
-export function CategoryView({ category }: { category: Category }) {
+export function CategoryView({
+  category,
+  liveCount,
+  cities,
+  filters,
+  results,
+}: {
+  category: Category;
+  liveCount: number;
+  cities: string[];
+  filters: Filters;
+  results: Page<Listing>;
+}) {
   const meta = categoryMeta[category];
-  const local = useSellerData();
-  const [sort, setSort] = useState<Sort>("newest");
-  const [city, setCity] = useState<string | null>(null);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const filtered = filters.city !== null || filters.verifiedOnly;
+  const pages = Math.max(1, Math.ceil(results.total / results.limit));
 
-  const inCategory = getAllMergedListings(local).filter((l) => isLive(l) && l.category === category);
-  const cities = [...new Set(inCategory.map((l) => l.location.city))].sort();
-  const items = inCategory
-    .filter((l) => !city || l.location.city === city)
-    .filter((l) => !verifiedOnly || getUserById(l.sellerId)?.verified)
-    .sort(compare(sort));
-  const filtered = city !== null || verifiedOnly;
+  // Every filter is a link: the server does the filtering, and back/forward just work.
+  const href = (patch: Partial<Filters> & { page?: number }) => {
+    const next = { ...filters, ...patch };
+    const params = new URLSearchParams();
+    if (next.city) params.set("city", next.city);
+    if (next.verifiedOnly) params.set("verified", "1");
+    if (next.sort !== "newest") params.set("sort", next.sort);
+    if (patch.page && patch.page > 1) params.set("page", String(patch.page));
+    const s = params.toString();
+    return s ? `/listings/${category}?${s}` : `/listings/${category}`;
+  };
 
   return (
     <div className="relative isolate">
@@ -56,7 +55,7 @@ export function CategoryView({ category }: { category: Category }) {
       <header className={`${pagePad} pb-8 pt-16 lg:pt-24`}>
         <h1 className="text-[clamp(3rem,8vw,6rem)] font-black leading-none tracking-[-0.04em] text-fg">{meta.label}</h1>
         <p className="mt-4 text-fg/90">
-          {meta.blurb} · <span className="tabular">{inCategory.length}</span> live {inCategory.length === 1 ? "listing" : "listings"}
+          {meta.blurb} · <span className="tabular">{liveCount}</span> live {liveCount === 1 ? "listing" : "listings"}
         </p>
       </header>
 
@@ -76,48 +75,56 @@ export function CategoryView({ category }: { category: Category }) {
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Filter listings" className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={city === null} onClick={() => setCity(null)} className={chipStyles(city === null)}>
+            <Link
+              href={href({ city: null })}
+              replace
+              scroll={false}
+              aria-current={filters.city === null ? "true" : undefined}
+              className={chipStyles(filters.city === null)}
+            >
               All cities
-            </button>
+            </Link>
             {cities.map((c) => (
-              <button
+              <Link
                 key={c}
-                type="button"
-                aria-pressed={city === c}
-                onClick={() => setCity(city === c ? null : c)}
-                className={chipStyles(city === c)}
+                href={href({ city: filters.city === c ? null : c })}
+                replace
+                scroll={false}
+                aria-current={filters.city === c ? "true" : undefined}
+                className={chipStyles(filters.city === c)}
               >
                 {c}
-              </button>
+              </Link>
             ))}
-            <button
-              type="button"
-              aria-pressed={verifiedOnly}
-              onClick={() => setVerifiedOnly((v) => !v)}
-              className={chipStyles(verifiedOnly)}
+            <Link
+              href={href({ verifiedOnly: !filters.verifiedOnly })}
+              replace
+              scroll={false}
+              aria-current={filters.verifiedOnly ? "true" : undefined}
+              className={chipStyles(filters.verifiedOnly)}
             >
               <VerifiedBadge size={14} label={null} />
               Verified sellers
-            </button>
+            </Link>
           </div>
           <Menu
             label="Sort listings"
             buttonClassName="inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-semibold text-subdued transition-colors hover:text-fg"
             trigger={
               <>
-                {SORTS.find((s) => s.id === sort)?.label}
+                {SORTS.find((s) => s.id === filters.sort)?.label}
                 <ArrowDownWideNarrow className="size-4" aria-hidden />
               </>
             }
             items={SORTS.map((s) => ({
               label: s.label,
-              icon: s.id === sort ? Check : undefined,
-              onSelect: () => setSort(s.id),
+              icon: s.id === filters.sort ? Check : undefined,
+              href: href({ sort: s.id }),
             }))}
           />
         </div>
 
-        {items.length === 0 ? (
+        {results.items.length === 0 ? (
           <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-14 text-center">
             <p className="text-xl font-bold">
               {filtered ? "Nothing matches these filters" : `No ${meta.label.toLowerCase()} listings yet`}
@@ -126,16 +133,9 @@ export function CategoryView({ category }: { category: Category }) {
               {filtered ? "Try another city, or include unverified sellers." : "Be the first — it takes about a minute."}
             </p>
             {filtered ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setCity(null);
-                  setVerifiedOnly(false);
-                }}
-                className={buttonStyles("outline", "sm", "mt-6")}
-              >
+              <Link href={href({ city: null, verifiedOnly: false })} replace scroll={false} className={buttonStyles("outline", "sm", "mt-6")}>
                 Clear filters
-              </button>
+              </Link>
             ) : (
               <Link href="/post?mode=classified" className={buttonStyles("primary", "sm", "mt-6")}>
                 Post a listing
@@ -143,11 +143,30 @@ export function CategoryView({ category }: { category: Category }) {
             )}
           </div>
         ) : (
-          <div className="shelf-row shelf-wrap">
-            {items.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
-            ))}
-          </div>
+          <>
+            <div className="shelf-row shelf-wrap">
+              {results.items.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+            {pages > 1 && (
+              <nav aria-label="Pages" className="mb-8 mt-6 flex items-center justify-center gap-3 text-sm text-subdued">
+                {results.page > 1 ? (
+                  <Link href={href({ page: results.page - 1 })} className={buttonStyles("outline", "sm")}>
+                    Previous
+                  </Link>
+                ) : null}
+                <span className="tabular">
+                  Page {results.page} of {pages}
+                </span>
+                {results.page < pages ? (
+                  <Link href={href({ page: results.page + 1 })} className={buttonStyles("outline", "sm")}>
+                    Next
+                  </Link>
+                ) : null}
+              </nav>
+            )}
+          </>
         )}
       </div>
     </div>

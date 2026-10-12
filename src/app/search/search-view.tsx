@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { categories, formatPrice, getUserById, users } from "@/lib/mock-data";
-import { getAllMergedListings, getAllMergedStorefronts, isLive, useSellerData } from "@/lib/seller-store";
-import { matchListing, matchShop, matchUser, pickTopResult, tokenize, type TopResult } from "@/lib/search";
+import type { CategoryInfo, Listing, PublicUser, SearchResult, SearchType, Storefront, TopResult } from "@/lib/types";
+import { formatPrice } from "@/lib/format";
 import { Cover, ShopArt } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, chipStyles, iconButtonStyles } from "@/components/ui/button";
@@ -15,9 +14,6 @@ import { ListingCard } from "@/components/listing-card";
 import { ShopCard } from "@/components/shop-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { FollowButton, SaveButton } from "@/components/library-actions";
-import type { User } from "@/lib/types";
-
-export type SearchType = "all" | "listings" | "shops" | "sellers";
 
 const TYPE_LABEL: Record<SearchType, string> = { all: "All", listings: "Listings", shops: "Shops", sellers: "Sellers" };
 
@@ -29,37 +25,40 @@ function hrefFor(q: string, type: SearchType) {
   return s ? `/search?${s}` : "/search";
 }
 
-export function SearchView({ q, type }: { q: string; type: SearchType }) {
-  const local = useSellerData();
-  const tokens = tokenize(q);
-  const allListings = getAllMergedListings(local).filter(isLive);
-  const allShops = getAllMergedStorefronts(local);
-  const sellerIds = new Set(allListings.map((l) => l.sellerId));
-  const allSellers = users.filter((u) => sellerIds.has(u.id) || allShops.some((s) => s.ownerId === u.id));
-
-  const listings = tokens.length ? allListings.filter((l) => matchListing(l, tokens)) : allListings;
-  const shops = tokens.length ? allShops.filter((s) => matchShop(s, tokens)) : allShops;
-  const sellers = tokens.length ? allSellers.filter((u) => matchUser(u, tokens)) : allSellers;
-  const browsing = !q && type === "all";
+export function SearchView({
+  q,
+  type,
+  browse,
+  result,
+}: {
+  q: string;
+  type: SearchType;
+  /** Set when nothing is typed: the Browse-all grid. */
+  browse?: { categories: CategoryInfo[]; shops: Storefront[] };
+  result?: SearchResult;
+}) {
+  const listings = result?.listings ?? [];
+  const shops = result?.shops ?? [];
+  const sellers = result?.sellers ?? [];
   const nothing = q && listings.length + shops.length + sellers.length === 0;
 
   return (
     <div className={`${pagePad} pb-6 pt-4 sm:pt-6`}>
       <MobileSearchField q={q} type={type} />
 
-      {browsing ? (
+      {browse ? (
         <section aria-labelledby="browse-all">
           <h1 id="browse-all" className="mb-4 text-2xl font-bold tracking-[-0.02em]">
             Browse all
           </h1>
           <div className="grid grid-cols-2 gap-4 @3xl/main:grid-cols-3 @6xl/main:grid-cols-4">
-            {categories.map((cat) => (
-              <BrowseTile key={cat} category={cat} count={allListings.filter((l) => l.category === cat).length} />
+            {browse.categories.map((cat) => (
+              <BrowseTile key={cat.key} category={cat.key} count={cat.liveCount} />
             ))}
           </div>
           <div className="mt-10">
             <Shelf title="Shops" href="/search?type=shops" kind="shops">
-              {allShops.map((s) => (
+              {browse.shops.map((s) => (
                 <ShopCard key={s.id} storefront={s} />
               ))}
             </Shelf>
@@ -95,7 +94,7 @@ export function SearchView({ q, type }: { q: string; type: SearchType }) {
               </Link>
             </div>
           ) : type === "all" ? (
-            <AllResults q={q} listings={listings} shops={shops} sellers={sellers} />
+            <AllResults q={q} top={result?.topResult ?? null} listings={listings} shops={shops} sellers={sellers} />
           ) : (
             <section>
               {type === "listings" &&
@@ -142,16 +141,17 @@ function EmptyType({ label, q }: { label: string; q: string }) {
 
 function AllResults({
   q,
+  top,
   listings,
   shops,
   sellers,
 }: {
   q: string;
-  listings: ReturnType<typeof getAllMergedListings>;
-  shops: ReturnType<typeof getAllMergedStorefronts>;
-  sellers: User[];
+  top: TopResult | null;
+  listings: Listing[];
+  shops: Storefront[];
+  sellers: PublicUser[];
 }) {
-  const top = pickTopResult(q, listings, shops, sellers);
   return (
     <>
       <div className="mb-10 grid grid-cols-1 gap-6 @4xl/main:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -172,7 +172,7 @@ function AllResults({
             </h2>
             <ul>
               {listings.slice(0, 4).map((l) => {
-                const seller = getUserById(l.sellerId);
+                const { seller } = l;
                 return (
                   <li key={l.id}>
                     <Link
@@ -183,8 +183,8 @@ function AllResults({
                       <span className="min-w-0">
                         <span className="block truncate text-fg">{l.title}</span>
                         <span className="flex items-center gap-1 truncate text-sm text-subdued">
-                          {seller?.verified && <VerifiedBadge size={13} label="Verified seller" />}
-                          {seller?.name ?? "Seller"} · {l.location.city}
+                          {seller.verified && <VerifiedBadge size={13} label="Verified seller" />}
+                          {seller.name} · {l.location.city}
                         </span>
                       </span>
                       <span className="tabular text-sm text-subdued">{formatPrice(l.price, l.currency)}</span>
@@ -230,7 +230,6 @@ function TopResultCard({ result }: { result: TopResult }) {
 
   if (result.kind === "listing") {
     const { listing } = result;
-    const seller = getUserById(listing.sellerId);
     return (
       <article className={base}>
         <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-24 shadow-[0_8px_24px_rgb(0_0_0/0.5)]" decorative />
@@ -240,11 +239,11 @@ function TopResultCard({ result }: { result: TopResult }) {
           </Link>
         </h3>
         <p className="tabular mt-1 text-subdued">
-          {formatPrice(listing.price, listing.currency)} · {seller?.name}
+          {formatPrice(listing.price, listing.currency)} · {listing.seller.name}
         </p>
         <span className={pill}>Listing</span>
         <div className="absolute bottom-5 right-5">
-          <SaveButton listingId={listing.id} title={listing.title} variant="corner" />
+          <SaveButton listing={listing} variant="corner" />
         </div>
       </article>
     );
@@ -265,7 +264,7 @@ function TopResultCard({ result }: { result: TopResult }) {
         <p className="mt-1 text-subdued">{shop.city}</p>
         <span className={pill}>Shop</span>
         <div className="absolute bottom-5 right-5">
-          <FollowButton storefrontId={shop.id} name={shop.name} />
+          <FollowButton storefront={shop} />
         </div>
       </article>
     );
@@ -288,7 +287,7 @@ function TopResultCard({ result }: { result: TopResult }) {
   );
 }
 
-function PersonCard({ user }: { user: User }) {
+function PersonCard({ user }: { user: PublicUser }) {
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
       <ShopArt seed={user.id} name={user.name} className="mb-3 shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />

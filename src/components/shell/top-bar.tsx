@@ -8,6 +8,7 @@ import {
   House,
   LayoutGrid,
   LayoutDashboard,
+  LogOut,
   MessageCircle,
   Plus,
   Search,
@@ -15,8 +16,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { currentUser } from "@/lib/mock-data";
-import { getMergedStorefrontByOwnerId, useSellerData } from "@/lib/seller-store";
+import { signOut, useSession } from "@/lib/session";
 import { Avatar } from "@/components/ui/cover";
 import { Menu } from "@/components/ui/menu";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -168,21 +168,32 @@ function SearchBox() {
 }
 
 export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
-  const local = useSellerData();
-  const storefront = getMergedStorefrontByOwnerId(currentUser.id, local);
+  const { me, myShop: storefront } = useSession();
+  const pathname = usePathname();
+
+  if (!me) {
+    const next = pathname === "/signin" ? "/" : pathname;
+    return (
+      <Link href={`/signin?next=${encodeURIComponent(next)}`} className={buttonStyles("outline", "sm", "h-8")}>
+        Sign in
+      </Link>
+    );
+  }
+
   return (
     <Menu
       label="Account"
       side={side}
       buttonClassName={iconButtonStyles("md", "bg-surface")}
-      trigger={<Avatar seed={currentUser.id} name={currentUser.name} size={32} />}
+      trigger={<Avatar seed={me.id} name={me.name} size={32} />}
       items={[
-        { label: "Profile", icon: User, href: `/profile/${currentUser.id}` },
+        { label: "Profile", icon: User, href: `/profile/${me.id}` },
         { label: "Seller hub", icon: LayoutDashboard, href: "/dashboard" },
         ...(storefront
           ? [{ label: "Your shop", icon: Store, href: `/s/${storefront.slug}` }]
           : [{ label: "Open a shop", icon: Store, href: "/onboarding" }]),
-        { label: currentUser.verified ? "Verification" : "Get verified", icon: BadgeCheck, href: "/verify", divider: true },
+        { label: me.verified ? "Verification" : "Get verified", icon: BadgeCheck, href: "/verify", divider: true },
+        { label: "Sign out", icon: LogOut, onSelect: () => void signOut(), divider: true },
       ]}
     />
   );

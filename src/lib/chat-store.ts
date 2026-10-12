@@ -1,18 +1,213 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import type { Conversation } from "./types";
-import { currentUser } from "./mock-data";
-import { getMergedConversationsForUser, type SellerData } from "./seller-store";
+import { useEffect, useSyncExternalStore } from "react";
+import type { Conversation, ConversationSummary, Message } from "./types";
+import { api } from "./api/client";
 
-// Shared state for the desktop chat bar (Spotify desktop's bottom-bar slot)
-// and the chat panel (its right-hand view): which conversation about an item
-// is in focus, and whether the panel is open.
+// Chats about items: the list behind the desktop chat bar, the chat panel and
+// the inbox, plus each open thread. There's no push channel yet, so whatever
+// is on screen polls while the tab is visible; sending refreshes immediately.
+//
+// Also holds the bar/panel UI state: which chat is in focus, and whether the
+// right-hand panel is open.
 
-/** Conversations about a listing, most recent activity first. */
-export function getItemChats(local: SellerData): Conversation[] {
-  return getMergedConversationsForUser(currentUser.id, local).filter((c) => c.listingId);
+const LIST_POLL_MS = 20_000;
+const THREAD_POLL_MS = 8_000;
+
+function onVisibleInterval(ms: number, run: () => void) {
+  const timer = setInterval(() => {
+    if (document.visibilityState === "visible") run();
+  }, ms);
+  return () => clearInterval(timer);
 }
+
+// ---------------------------------------------------------------- chat list
+
+export interface ChatsState {
+  status: "idle" | "loading" | "ready" | "error";
+  chats: ConversationSummary[];
+}
+
+const IDLE: ChatsState = { status: "idle", chats: [] };
+let list: ChatsState = IDLE;
+const listListeners = new Set<() => void>();
+let listInflight: Promise<void> | null = null;
+let listWatchers = 0;
+let stopListPolling: (() => void) | null = null;
+
+function setList(next: ChatsState) {
+  list = next;
+  for (const l of listListeners) l();
+}
+
+function patchChat(id: string, patch: (c: ConversationSummary) => ConversationSummary) {
+  if (!list.chats.some((c) => c.id === id)) return;
+  setList({ ...list, chats: list.chats.map((c) => (c.id === id ? patch(c) : c)) });
+}
+
+export function refreshChats(): Promise<void> {
+  if (listInflight) return listInflight;
+  if (list.status === "idle") setList({ ...list, status: "loading" });
+  listInflight = api<ConversationSummary[]>("/conversations")
+    .then((chats) => setList({ status: "ready", chats }))
+    .catch(() => setList({ ...list, status: list.status === "ready" ? "ready" : "error" }))
+    .finally(() => {
+      listInflight = null;
+    });
+  return listInflight;
+}
+
+/** The signed-in person's chats, most recent first. Pass false when signed out. */
+export function useChats(enabled: boolean): ChatsState {
+  const state = useSyncExternalStore(
+    (l) => {
+      listListeners.add(l);
+      return () => listListeners.delete(l);
+    },
+    () => list,
+    () => IDLE,
+  );
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (list.status === "idle" || list.status === "error") void refreshChats();
+    // One poller however many components watch.
+    if (listWatchers++ === 0) stopListPolling = onVisibleInterval(LIST_POLL_MS, () => void refreshChats());
+    return () => {
+      if (--listWatchers === 0) stopListPolling?.();
+    };
+  }, [enabled]);
+
+  return enabled ? state : IDLE;
+}
+
+/** Chats about a listing: what the bar and panel cycle through. */
+export function itemChats(chats: ConversationSummary[]) {
+  return chats.filter((c) => c.listingId);
+}
+
+/** Returns the existing chat with this person about this listing, or opens one. */
+export async function openConversation(withUserId: string, listingId?: string): Promise<ConversationSummary> {
+  const chat = await api<ConversationSummary>("/conversations", { method: "POST", body: { withUserId, listingId } });
+  if (!list.chats.some((c) => c.id === chat.id)) setList({ ...list, chats: [chat, ...list.chats] });
+  return chat;
+}
+
+// ---------------------------------------------------------------- threads
+
+export interface ThreadState {
+  status: "loading" | "ready" | "error";
+  thread?: Conversation;
+}
+
+const threads = new Map<string, ThreadState>();
+const threadListeners = new Set<() => void>();
+const threadInflight = new Map<string, Promise<void>>();
+const threadWatchers = new Map<string, { count: number; stop: () => void }>();
+let pendingSeq = 0;
+
+function setThread(id: string, next: ThreadState) {
+  threads.set(id, next);
+  for (const l of threadListeners) l();
+}
+
+export function refreshThread(id: string): Promise<void> {
+  const running = threadInflight.get(id);
+  if (running) return running;
+  const current = threads.get(id);
+  if (!current) setThread(id, { status: "loading" });
+  const request = api<Conversation>(`/conversations/${encodeURIComponent(id)}`)
+    .then((thread) => {
+      // Keep messages still being sent; the server copy replaces them once they land.
+      const pending = threads.get(id)?.thread?.messages.filter((m) => m.id.startsWith("pending-")) ?? [];
+      setThread(id, { status: "ready", thread: { ...thread, messages: [...thread.messages, ...pending] } });
+    })
+    .catch(() => setThread(id, { ...(threads.get(id) ?? {}), status: threads.get(id)?.thread ? "ready" : "error" }))
+    .finally(() => threadInflight.delete(id));
+  threadInflight.set(id, request);
+  return request;
+}
+
+/** One chat with its latest messages (oldest first), kept fresh while shown. */
+export function useThread(id: string | null): ThreadState | undefined {
+  const state = useSyncExternalStore(
+    (l) => {
+      threadListeners.add(l);
+      return () => threadListeners.delete(l);
+    },
+    () => (id ? threads.get(id) : undefined),
+    () => undefined,
+  );
+
+  useEffect(() => {
+    if (!id) return;
+    if (!threads.get(id) || threads.get(id)?.status === "error") void refreshThread(id);
+    const watcher = threadWatchers.get(id);
+    if (watcher) watcher.count++;
+    else threadWatchers.set(id, { count: 1, stop: onVisibleInterval(THREAD_POLL_MS, () => void refreshThread(id)) });
+    return () => {
+      const w = threadWatchers.get(id);
+      if (!w) return;
+      if (--w.count === 0) {
+        w.stop();
+        threadWatchers.delete(id);
+      }
+    };
+  }, [id]);
+
+  return state;
+}
+
+/** Shows the message straight away, then confirms it with the server. */
+export async function sendMessage(conversationId: string, senderId: string, body: string): Promise<void> {
+  const pending: Message = {
+    id: `pending-${++pendingSeq}`,
+    conversationId,
+    senderId,
+    body,
+    createdAt: new Date().toISOString(),
+  };
+  const before = threads.get(conversationId);
+  if (before?.thread) {
+    setThread(conversationId, { ...before, thread: { ...before.thread, messages: [...before.thread.messages, pending] } });
+  }
+  try {
+    const sent = await api<Message>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      method: "POST",
+      body: { body },
+    });
+    const now = threads.get(conversationId);
+    if (now?.thread) {
+      setThread(conversationId, {
+        ...now,
+        thread: { ...now.thread, messages: now.thread.messages.map((m) => (m.id === pending.id ? sent : m)) },
+      });
+    }
+    patchChat(conversationId, (c) => ({ ...c, lastMessage: sent, lastMessageAt: sent.createdAt, unread: false }));
+    void refreshChats();
+  } catch (error) {
+    const now = threads.get(conversationId);
+    if (now?.thread) {
+      setThread(conversationId, {
+        ...now,
+        thread: { ...now.thread, messages: now.thread.messages.filter((m) => m.id !== pending.id) },
+      });
+    }
+    throw error;
+  }
+}
+
+/** Clears the unread dot once the thread has been shown. */
+export function markRead(conversationId: string) {
+  const chat = list.chats.find((c) => c.id === conversationId);
+  const thread = threads.get(conversationId)?.thread;
+  if (!chat?.unread && !thread?.unread) return;
+  patchChat(conversationId, (c) => ({ ...c, unread: false }));
+  if (thread) setThread(conversationId, { status: "ready", thread: { ...thread, unread: false } });
+  api(`/conversations/${encodeURIComponent(conversationId)}/read`, { method: "POST" }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- bar/panel UI
 
 interface ChatUi {
   selectedId: string | null;
@@ -23,28 +218,28 @@ interface ChatUi {
 const PANEL_KEY = "sokoni:panel";
 const SERVER: ChatUi = { selectedId: null, panelOpen: false, focusComposer: 0 };
 
-let state: ChatUi =
+let ui: ChatUi =
   typeof document === "undefined" ? SERVER : { ...SERVER, panelOpen: document.documentElement.dataset.panel === "open" };
-const listeners = new Set<() => void>();
+const uiListeners = new Set<() => void>();
 
-function set(patch: Partial<ChatUi>) {
-  state = { ...state, ...patch };
-  for (const l of listeners) l();
+function setUi(patch: Partial<ChatUi>) {
+  ui = { ...ui, ...patch };
+  for (const l of uiListeners) l();
 }
 
 export function useChatUi(): ChatUi {
   return useSyncExternalStore(
     (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
+      uiListeners.add(l);
+      return () => uiListeners.delete(l);
     },
-    () => state,
+    () => ui,
     () => SERVER,
   );
 }
 
 export function selectChat(id: string) {
-  set({ selectedId: id });
+  setUi({ selectedId: id });
 }
 
 export function setPanelOpen(open: boolean) {
@@ -52,13 +247,13 @@ export function setPanelOpen(open: boolean) {
   try {
     localStorage.setItem(PANEL_KEY, open ? "open" : "closed");
   } catch {}
-  set({ panelOpen: open });
+  setUi({ panelOpen: open });
 }
 
 /** Open the panel on this chat with the reply box focused. */
 export function replyIn(id: string) {
   setPanelOpen(true);
-  set({ selectedId: id, focusComposer: state.focusComposer + 1 });
+  setUi({ selectedId: id, focusComposer: ui.focusComposer + 1 });
 }
 
 /** The panel needs room: only ≥1280px shows it, matching globals.css. */

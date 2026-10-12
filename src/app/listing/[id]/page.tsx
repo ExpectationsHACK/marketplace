@@ -1,21 +1,37 @@
-import { getListingById, listings } from "@/lib/mock-data";
-import { ListingLookup } from "./listing-client-lookup";
+import { cache } from "react";
+import { notFound } from "next/navigation";
+import type { Listing, Profile, RelatedListings, Storefront } from "@/lib/types";
+import { api, apiOrNull } from "@/lib/api/server";
+import { ListingView } from "@/components/listing-view";
 
-export function generateStaticParams() {
-  return listings.map((l) => ({ id: l.id }));
-}
+// Shared by the page and its metadata, so the listing is fetched once per request.
+const getListing = cache((id: string) => apiOrNull<Listing>(`/listings/${encodeURIComponent(id)}`));
 
 export async function generateMetadata({ params }: PageProps<"/listing/[id]">) {
-  const { id } = await params;
-  const listing = getListingById(id);
+  const listing = await getListing((await params).id);
   if (!listing) return { title: "Listing" };
   return { title: listing.title, description: listing.description };
 }
 
 export default async function ListingDetailPage({ params }: PageProps<"/listing/[id]">) {
   const { id } = await params;
-  // Seed listings render immediately; the client lookup then re-resolves
-  // against this browser's local overlay (a listing marked sold, renewed,
-  // or posted entirely locally via /post).
-  return <ListingLookup id={id} />;
+  const listing = await getListing(id);
+  if (!listing) notFound();
+
+  const seller = encodeURIComponent(listing.sellerId);
+  const [profile, storefront, related] = await Promise.all([
+    apiOrNull<Profile>(`/users/${seller}`),
+    apiOrNull<Storefront>(`/users/${seller}/storefront`),
+    api<RelatedListings>(`/listings/${encodeURIComponent(id)}/related`),
+  ]);
+
+  return (
+    <ListingView
+      listing={listing}
+      seller={profile}
+      storefront={storefront}
+      moreFromSeller={related.moreFromSeller}
+      related={related.sameCategory}
+    />
+  );
 }

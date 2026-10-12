@@ -1,4 +1,6 @@
-import { SearchView, type SearchType } from "./search-view";
+import type { CategoryInfo, Page, SearchResult, SearchType, Storefront } from "@/lib/types";
+import { api } from "@/lib/api/server";
+import { SearchView } from "./search-view";
 
 export async function generateMetadata({ searchParams }: PageProps<"/search">) {
   const { q } = await searchParams;
@@ -15,5 +17,13 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const q = first(params.q).trim();
   const rawType = first(params.type) as SearchType;
   const type = TYPES.includes(rawType) ? rawType : "all";
-  return <SearchView q={q} type={type} />;
+
+  // Nothing typed yet: the Browse-all grid and the shops shelf.
+  if (!q && type === "all") {
+    const [categories, shops] = await Promise.all([api<CategoryInfo[]>("/categories"), api<Page<Storefront>>("/storefronts?limit=20")]);
+    return <SearchView q="" type="all" browse={{ categories, shops: shops.items }} />;
+  }
+
+  const result = await api<SearchResult>(`/search?${new URLSearchParams({ q, type })}`);
+  return <SearchView q={q} type={type} result={result} />;
 }

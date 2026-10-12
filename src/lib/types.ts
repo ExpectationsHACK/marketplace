@@ -1,6 +1,5 @@
-// Domain types mirroring the target Prisma schema.
-// Kept as plain TS types so the mock-data layer below can be swapped for
-// real API/DB calls later without touching component code.
+// Domain types: the shapes the Sokoni API returns (see Monorepo Backend/API.md).
+// Optional fields are omitted by the API when they have no value.
 
 export type Role = "USER" | "ADMIN" | "MODERATOR";
 export type Plan = "FREE" | "PRO" | "BUSINESS";
@@ -12,6 +11,7 @@ export type Category =
   | "SERVICES"
   | "GIGS"
   | "COMMUNITY";
+export type DomainStatus = "NONE" | "PENDING" | "VERIFIED";
 
 export interface GeoLocation {
   lat: number;
@@ -20,20 +20,43 @@ export interface GeoLocation {
   country: string;
 }
 
-export interface User {
+/** The person behind a listing, chat or review: enough to draw a trust ring. */
+export interface SellerSummary {
   id: string;
   name: string;
   avatarUrl?: string;
-  phone: string;
-  email?: string;
   verified: boolean;
   trustScore: number; // 0-100
+}
+
+/** A public profile. */
+export interface PublicUser extends SellerSummary {
+  /** WhatsApp contact: only for people who sell (a shop or a live listing). A buyer's number is never shared. */
+  phone?: string;
   role: Role;
   memberSince: string; // ISO date
   responseTime?: string; // e.g. "usually replies within an hour"
 }
 
-export type DomainStatus = "NONE" | "PENDING" | "VERIFIED";
+export interface TrustFactor {
+  label: string;
+  points: number;
+}
+
+/** A profile page: the person, their review summary, and why their trust score is what it is. */
+export interface Profile extends PublicUser {
+  rating: number;
+  reviewCount: number;
+  /** Every factor behind trustScore, with its points (they sum to the score, clamped 0–100). */
+  trustFactors: TrustFactor[];
+}
+
+/** The signed-in user. */
+export interface MeUser extends PublicUser {
+  phone: string;
+  email?: string;
+  phoneVerified: boolean;
+}
 
 export interface Storefront {
   id: string;
@@ -41,8 +64,8 @@ export interface Storefront {
   slug: string;
   name: string;
   bio: string;
-  logoUrl: string;
-  coverUrl: string;
+  logoUrl?: string;
+  coverUrl?: string;
   whatsappNumber: string;
   category: string;
   city: string;
@@ -50,9 +73,9 @@ export interface Storefront {
   plan: Plan;
   productIds: string[];
   followers: number;
-  responseRate: number; // 0-100
-  customDomain?: string; // e.g. "kwamesneaks.com" — reserved for backend DNS/SSL verification
-  domainStatus: DomainStatus; // stays NONE/PENDING on the frontend; VERIFIED is backend-only
+  responseRate?: number; // percent
+  customDomain?: string;
+  domainStatus: DomainStatus;
 }
 
 export interface Product {
@@ -74,7 +97,7 @@ export interface Listing {
   category: Category;
   title: string;
   description: string;
-  price?: number;
+  price?: number; // omitted = contact for price
   currency: string;
   images: string[];
   location: GeoLocation;
@@ -82,6 +105,7 @@ export interface Listing {
   createdAt: string;
   expiresAt?: string;
   featured?: boolean;
+  seller: SellerSummary;
 }
 
 export interface Review {
@@ -91,6 +115,7 @@ export interface Review {
   rating: number; // 1-5
   comment?: string;
   createdAt: string;
+  from: SellerSummary;
 }
 
 export interface Message {
@@ -98,13 +123,106 @@ export interface Message {
   conversationId: string;
   senderId: string;
   body: string;
-  attachments?: string[];
   createdAt: string;
 }
 
-export interface Conversation {
+/** One chat, from the signed-in user's side. */
+export interface ConversationSummary {
   id: string;
   listingId?: string;
-  participantIds: string[];
-  messages: Message[];
+  listing?: Listing;
+  withUser: PublicUser;
+  /** Where "Continue on WhatsApp" goes: their shop's number, else their own if they sell. Absent for buyers. */
+  whatsappNumber?: string;
+  lastMessage?: Message;
+  lastMessageAt: string;
+  unread: boolean;
+}
+
+export interface Conversation extends ConversationSummary {
+  messages: Message[]; // oldest first
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface CategoryInfo {
+  key: Category;
+  label: string;
+  blurb: string;
+  color: string;
+  liveCount: number;
+  cities: string[];
+}
+
+export type RecentEntry =
+  | { kind: "listing"; id: string; at: string; listing: Listing }
+  | { kind: "shop"; id: string; at: string; storefront: Storefront };
+
+/** "Saved & following", with the records embedded. */
+export interface Library {
+  saved: { listingId: string; at: string; listing: Listing }[];
+  following: { storefrontId: string; at: string; storefront: Storefront }[];
+  recent: RecentEntry[];
+}
+
+export type TopResult =
+  | { kind: "listing"; listing: Listing }
+  | { kind: "shop"; shop: Storefront }
+  | { kind: "seller"; user: PublicUser };
+
+export type SearchType = "all" | "listings" | "shops" | "sellers";
+
+export interface SearchResult {
+  q: string;
+  type: SearchType;
+  topResult: TopResult | null;
+  listings: Listing[];
+  shops: Storefront[];
+  sellers: PublicUser[];
+}
+
+export interface RelatedListings {
+  moreFromSeller: Listing[];
+  sameCategory: Listing[];
+}
+
+export type DashboardTask =
+  | { type: "REPLY_NEEDED"; conversationId: string; listingId?: string; withUser: SellerSummary; lastMessage: Message }
+  | { type: "OUT_OF_STOCK"; productId: string; title: string }
+  | { type: "LISTING_EXPIRED"; listingId: string; title: string }
+  | { type: "GET_VERIFIED" };
+
+export interface Dashboard {
+  stats: { followers: number | null; liveListings: number; openChats: number; responseRate: number | null };
+  tasks: DashboardTask[];
+}
+
+export type VerificationState = "NOT_STARTED" | "PENDING" | "APPROVED" | "REJECTED";
+
+export interface VerificationStatus {
+  verified: boolean;
+  phoneVerified: boolean;
+  status: VerificationState;
+  hasIdDocument: boolean;
+  hasSelfie: boolean;
+  submittedAt?: string;
+  reviewNote?: string;
+}
+
+export interface OtpSent {
+  sent: boolean;
+  expiresInSeconds: number;
+  /** Development only: the server echoes the code because no SMS provider is connected. */
+  devCode?: string;
+}
+
+export interface Upload {
+  path: string;
+  mimeType: string;
+  size: number;
 }

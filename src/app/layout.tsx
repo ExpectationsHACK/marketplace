@@ -8,6 +8,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { Toaster } from "@/components/ui/toaster";
 import { ChatBar } from "@/components/shell/chat-bar";
 import { ChatPanel } from "@/components/shell/chat-panel";
+import { SessionProvider } from "@/lib/session";
+import { getSessionOrNull, sessionWasRefused } from "@/lib/api/server";
 
 // Figtree: the closest free relative of Spotify's Circular/Spotify Mix —
 // geometric, friendly, and it carries a real 900 weight for entity titles.
@@ -43,7 +45,11 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 // open or shut. The panel defaults open on wide screens, like Spotify desktop.
 const SHELL_SCRIPT = `try{var d=document.documentElement;if(localStorage.getItem("sokoni:sidebar")==="collapsed")d.dataset.sidebar="collapsed";var p=localStorage.getItem("sokoni:panel");d.dataset.panel=p||(innerWidth>=1440?"open":"closed")}catch(e){}`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // If the API is unreachable, render the shell signed out; the page itself
+  // shows the error (app/error.tsx) instead of the whole app failing blank.
+  const session = await getSessionOrNull();
+
   return (
     <html lang="en" className={`${figtree.variable} antialiased`} suppressHydrationWarning>
       <head>
@@ -57,23 +63,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <div className="lg:grid lg:h-dvh lg:grid-rows-[4rem_minmax(0,1fr)_4.5rem] lg:gap-y-2 lg:px-2">
-          <TopBar />
-          <div className="shell-cols lg:min-h-0 lg:gap-2">
-            <LibrarySidebar />
-            <main
-              id="main"
-              className="@container/main pane-scroll relative min-h-dvh overflow-x-clip bg-canvas pb-24 lg:min-h-0 lg:overflow-y-auto lg:rounded-pane lg:pb-0"
-            >
-              <MobileHeader />
-              {children}
-              <SiteFooter />
-            </main>
-            <ChatPanel />
+        <SessionProvider session={session} clearStaleCookie={sessionWasRefused()}>
+          <div className="lg:grid lg:h-dvh lg:grid-rows-[4rem_minmax(0,1fr)_4.5rem] lg:gap-y-2 lg:px-2">
+            <TopBar />
+            <div className="shell-cols lg:min-h-0 lg:gap-2">
+              <LibrarySidebar />
+              <main
+                id="main"
+                className="@container/main pane-scroll relative min-h-dvh overflow-x-clip bg-canvas pb-24 lg:min-h-0 lg:overflow-y-auto lg:rounded-pane lg:pb-0"
+              >
+                <MobileHeader />
+                {children}
+                <SiteFooter />
+              </main>
+              <ChatPanel />
+            </div>
+            <ChatBar />
           </div>
-          <ChatBar />
-        </div>
-        <MobileNav />
+          <MobileNav />
+        </SessionProvider>
         <Toaster />
       </body>
     </html>

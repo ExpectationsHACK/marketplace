@@ -1,16 +1,10 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, Clock, MessageCircle, Phone, Star } from "lucide-react";
-import {
-  currentUser,
-  getAverageRating,
-  getListingsBySeller,
-  getReviewsForUser,
-  getStorefrontByOwnerId,
-  getUserById,
-  trustLabel,
-  users,
-} from "@/lib/mock-data";
+import { BadgeCheck, ChevronDown, Clock, MessageCircle, Phone, Star } from "lucide-react";
+import type { Listing, Profile, Review, Storefront } from "@/lib/types";
+import { api, apiOrNull, getSessionOrNull } from "@/lib/api/server";
+import { trustLabel } from "@/lib/format";
 import { seedColor } from "@/lib/placeholder";
 import { Avatar, ShopArt } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
@@ -22,13 +16,10 @@ import { ShopCard } from "@/components/shop-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { ShareButton } from "@/components/library-actions";
 
-export function generateStaticParams() {
-  return users.map((u) => ({ id: u.id }));
-}
+const getProfile = cache((id: string) => apiOrNull<Profile>(`/users/${encodeURIComponent(id)}`));
 
 export async function generateMetadata({ params }: PageProps<"/profile/[id]">) {
-  const { id } = await params;
-  const user = getUserById(id);
+  const user = await getProfile((await params).id);
   return user ? { title: user.name, description: `${user.name} on Sokoni — trust score ${user.trustScore}/100.` } : {};
 }
 
@@ -44,14 +35,18 @@ function Stars({ rating }: { rating: number }) {
 
 export default async function ProfilePage({ params }: PageProps<"/profile/[id]">) {
   const { id } = await params;
-  const user = getUserById(id);
+  const user = await getProfile(id);
   if (!user) notFound();
 
-  const userReviews = getReviewsForUser(user.id);
-  const rating = getAverageRating(user.id);
-  const activeListings = getListingsBySeller(user.id).filter((l) => l.status === "ACTIVE");
-  const storefront = getStorefrontByOwnerId(user.id);
-  const isMe = user.id === currentUser.id;
+  const path = encodeURIComponent(user.id);
+  const [userReviews, activeListings, storefront, session] = await Promise.all([
+    api<Review[]>(`/users/${path}/reviews`),
+    api<Listing[]>(`/users/${path}/listings`),
+    apiOrNull<Storefront>(`/users/${path}/storefront`),
+    getSessionOrNull(),
+  ]);
+  const { rating } = user;
+  const isMe = user.id === session?.me.id;
   const since = new Date(user.memberSince).toLocaleDateString("en-US", { year: "numeric", month: "long" });
   const { label } = trustLabel(user.trustScore);
 
@@ -70,7 +65,7 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
       ok: userReviews.length > 0,
     },
     ...(user.responseTime
-      ? [{ icon: Clock, title: user.responseTime[0].toUpperCase() + user.responseTime.slice(1), body: "Based on recent chats.", ok: true }]
+      ? [{ icon: Clock, title: user.responseTime[0].toUpperCase() + user.responseTime.slice(1), body: "Measured from their replies to buyers over the last six months.", ok: true }]
       : []),
   ];
 
@@ -143,6 +138,31 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
               ))}
             </ul>
           </div>
+          <details className="group mt-2 max-w-5xl rounded-lg bg-surface">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-bold [&::-webkit-details-marker]:hidden">
+              How this score is worked out
+              <ChevronDown className="size-5 text-subdued transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="px-5 pb-5">
+              <p className="text-sm text-subdued">
+                Every point comes from something that happened on Sokoni, never from what someone wrote about themselves.
+              </p>
+              <ul className="mt-4 max-w-xl divide-y divide-line">
+                {user.trustFactors.map((f) => (
+                  <li key={f.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                    <span className="text-fg">{f.label}</span>
+                    <span className={`tabular font-bold ${f.points < 0 ? "text-negative" : f.points > 0 ? "text-fg" : "text-subdued"}`}>
+                      {f.points > 0 ? `+${f.points}` : f.points}
+                    </span>
+                  </li>
+                ))}
+                <li className="flex items-center justify-between gap-4 py-2.5 text-sm font-bold">
+                  <span>Trust score</span>
+                  <span className="tabular">{user.trustScore}</span>
+                </li>
+              </ul>
+            </div>
+          </details>
           {isMe && !user.verified && (
             <Link href="/verify" className={buttonStyles("primary", "sm", "mt-4")}>
               Get verified
@@ -159,13 +179,13 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
           ) : (
             <ul className="mt-4 grid max-w-5xl grid-cols-1 gap-2 @3xl/main:grid-cols-2">
               {userReviews.map((review) => {
-                const from = getUserById(review.fromUserId);
+                const { from } = review;
                 return (
                   <li key={review.id} className="rounded-lg bg-surface p-5">
                     <div className="flex items-center justify-between gap-3">
-                      <Link href={from ? `/profile/${from.id}` : "#"} className="flex min-w-0 items-center gap-3 hover:underline">
-                        {from && <Avatar seed={from.id} name={from.name} size={32} />}
-                        <span className="truncate font-bold">{from?.name ?? "Sokoni user"}</span>
+                      <Link href={`/profile/${from.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
+                        <Avatar seed={from.id} name={from.name} size={32} />
+                        <span className="truncate font-bold">{from.name}</span>
                       </Link>
                       <Stars rating={review.rating} />
                     </div>
