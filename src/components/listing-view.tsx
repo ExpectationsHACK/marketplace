@@ -19,6 +19,7 @@ import { ListingCard } from "@/components/listing-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { RecordView, SaveButton, ShareButton, copyText } from "@/components/library-actions";
 import { ReportDialog } from "@/components/report-dialog";
+import { PhotoStrip, PhotoViewer } from "@/components/photo-gallery";
 import { goToSignIn } from "@/lib/api/client";
 
 const statusCopy: Partial<Record<Listing["status"], string>> = {
@@ -48,6 +49,7 @@ export function ListingView({
 }) {
   const { me } = useSession();
   const [reporting, setReporting] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
   const category = categoryMeta[listing.category];
   const live = listing.status === "ACTIVE";
   const isMine = listing.sellerId === me?.id;
@@ -60,7 +62,15 @@ export function ListingView({
       <RecordView entry={{ kind: "listing", id: listing.id, at: new Date().toISOString(), listing }} />
       <EntityPage
         color={seedColor(listing.id)}
-        art={<Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="aspect-square w-full" />}
+        art={
+          listing.images.length > 0 ? (
+            <button type="button" onClick={() => setViewing(0)} aria-label={`View ${listing.images.length === 1 ? "photo" : `all ${listing.images.length} photos`}`} className="block w-full cursor-zoom-in">
+              <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="aspect-square w-full" />
+            </button>
+          ) : (
+            <Cover seed={listing.id} title={listing.title} category={listing.category} className="aspect-square w-full" />
+          )
+        }
         title={listing.title}
         meta={
           <>
@@ -162,6 +172,8 @@ export function ListingView({
               <p className="mb-6 rounded-lg bg-surface px-4 py-3 font-semibold text-fg">{statusCopy[listing.status]}</p>
             )}
 
+            {listing.images.length > 1 && <PhotoStrip images={listing.images} title={listing.title} onOpen={setViewing} />}
+
             <section aria-labelledby="about-listing">
               <h2 id="about-listing" className="text-2xl font-bold tracking-[-0.02em]">
                 About this listing
@@ -209,6 +221,7 @@ export function ListingView({
         </div>
       </EntityPage>
       <ReportDialog listingId={listing.id} open={reporting} onClose={() => setReporting(false)} />
+      <PhotoViewer images={listing.images} title={listing.title} index={viewing} onIndex={setViewing} />
     </>
   );
 }

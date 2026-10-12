@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronRight, FilePlus2, ImagePlus, PackagePlus, X } from "lucide-react";
+import { ChevronRight, FilePlus2, PackagePlus } from "lucide-react";
 import type { Category, Listing, Product } from "@/lib/types";
 import { categories, categoryMeta } from "@/lib/categories";
 import { CURRENCIES, formatPrice } from "@/lib/format";
@@ -13,7 +13,7 @@ import { Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { buttonStyles, chipStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
 import { WizardDone, WizardFrame } from "@/components/wizard-frame";
-import { uploadPhoto } from "@/lib/image";
+import { PhotoPicker } from "@/components/photo-picker";
 
 export type Mode = "choose" | "classified" | "product";
 
@@ -31,9 +31,8 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("NGN");
   const [city, setCity] = useState(storefront?.city.split(",")[0] ?? "");
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +60,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
               ...(priceNumber !== undefined ? { price: Math.round(priceNumber) } : {}),
               currency,
               city: city.trim(),
-              images: photo ? [photo] : [],
+              images: photos,
             },
           }),
         );
@@ -75,7 +74,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
               currency,
               category: productCategory,
               description: description.trim(),
-              images: photo ? [photo] : [],
+              images: photos,
             },
           }),
         );
@@ -93,7 +92,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
     setTitle("");
     setDescription("");
     setPrice("");
-    setPhoto(null);
+    setPhotos([]);
     setTouched(false);
   }
 
@@ -231,55 +230,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
               />
             </div>
 
-            <div>
-              <p className={labelStyles}>
-                Photo <span className="font-normal text-subdued">(optional)</span>
-              </p>
-              {photo ? (
-                <div className="flex items-center gap-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
-                  <img src={photo} alt="Your listing photo" className="size-24 rounded-md object-cover" />
-                  <button type="button" onClick={() => setPhoto(null)} className={buttonStyles("outline", "sm")}>
-                    <X className="-ml-1 size-4" aria-hidden />
-                    Remove photo
-                  </button>
-                </div>
-              ) : (
-                <label
-                  htmlFor="post-photo"
-                  className="flex cursor-pointer items-center gap-4 rounded-[4px] px-4 py-4 shadow-[inset_0_0_0_1px_var(--color-faint)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--color-fg)] has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)]"
-                >
-                  <ImagePlus className="size-6 shrink-0 text-subdued" aria-hidden />
-                  <span aria-live="polite">
-                    <span className="block font-semibold">{uploading ? "Uploading…" : "Add a photo"}</span>
-                    <span className="block text-sm text-subdued">It becomes the cover everywhere this appears. Skip it and we generate one.</span>
-                  </span>
-                  <input
-                    id="post-photo"
-                    type="file"
-                    accept="image/*"
-                    disabled={uploading}
-                    className="sr-only"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!file) return;
-                      setPhotoError(null);
-                      setUploading(true);
-                      try {
-                        setPhoto(await uploadPhoto(file));
-                      } catch (err) {
-                        if (isUnauthorized(err)) return goToSignIn();
-                        setPhotoError(errorMessage(err, "We couldn't upload that photo. Try a JPG or PNG."));
-                      } finally {
-                        setUploading(false);
-                      }
-                    }}
-                  />
-                </label>
-              )}
-              {photoError && <p className="mt-2 text-sm text-negative">{photoError}</p>}
-            </div>
+            <PhotoPicker photos={photos} onChange={setPhotos} onBusyChange={setUploading} />
 
             <div>
               <label htmlFor="post-description" className={labelStyles}>
@@ -382,7 +333,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
         <div className="w-60 rounded-card bg-tint p-3">
           <Cover
             seed={title || "preview"}
-            image={photo ?? undefined}
+            image={photos[0]}
             title={title || "Your listing"}
             category={isListing ? category : productCategory}
             className="aspect-square w-full shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
@@ -396,7 +347,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
           </p>
         </div>
         <p className="mt-4 max-w-60 text-sm text-subdued">
-          {photo ? "Your photo is the cover." : "No photo yet, so the cover is generated from your title."}
+          {photos.length ? "Your first photo is the cover." : "No photo yet, so the cover is generated from your title."}
         </p>
       </aside>
     </div>

@@ -35,7 +35,7 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Save, follow, recently viewed | Optimistic in `lib/session.tsx`, then `PUT`/`DELETE`/`POST` via `/api`; rolled back with a toast on failure |
 | Post a listing or product, edit a shop, mark sold, renew | `api()` from `lib/api/client.ts`, then `router.refresh()` to re-render server data |
 | Send a message | Shown at once as "Sending…", confirmed by the API, then the chat list refreshes |
-| Upload a photo | Shrunk in the browser (1080px JPEG, which also drops GPS metadata), `POST /api/uploads`; the returned `/uploads/<uuid>.jpg` path goes in the record |
+| Upload photos | Up to 8 per listing or product (`PhotoPicker`). Each is shrunk in the browser (1080px JPEG, which also drops GPS metadata) and sent to `POST /api/uploads`; the returned `/uploads/<uuid>.jpg` paths go in `images`, first one the cover. Listing pages show them in `PhotoStrip` and the full-screen `PhotoViewer` |
 | Verify identity | ID and selfie go straight to `POST /api/me/verification/id-document` and `/selfie` (private storage, no URL), then `/submit` |
 
 ## Sessions
