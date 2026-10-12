@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Clock, Ellipsis, Flag, Link2, MapPin, MessageCircle, Search, Star, User } from "lucide-react";
+import { Clock, Ellipsis, Flag, Link2, MapPin, MessageCircle, Pencil, Search, Star, User } from "lucide-react";
 import type { Listing, Profile, Storefront } from "@/lib/types";
 import { categoryMeta } from "@/lib/categories";
 import { formatPrice, timeAgo, trustLabel } from "@/lib/format";
@@ -128,6 +128,12 @@ export function ListingView({
               <Link href={messageHref} className={buttonStyles("outline", "lg", "w-full sm:w-auto")}>
                 <MessageCircle className="-ml-1 size-5" aria-hidden />
                 Message seller
+              </Link>
+            )}
+            {isMine && listing.status !== "REMOVED" && (
+              <Link href={`/dashboard/listings/${listing.id}`} className={buttonStyles("outline", "lg")}>
+                <Pencil className="-ml-1 size-5" aria-hidden />
+                Edit listing
               </Link>
             )}
             {isMine && (

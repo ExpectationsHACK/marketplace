@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Ellipsis, Eye, Plus, RotateCcw, Tag, Trash2 } from "lucide-react";
+import { CircleCheck, Ellipsis, Eye, Pencil, Plus, RotateCcw, Tag, Trash2 } from "lucide-react";
 import type { Listing } from "@/lib/types";
 import { categoryMeta } from "@/lib/categories";
 import { formatPrice, timeAgo } from "@/lib/format";
@@ -38,6 +38,7 @@ function actionsFor(listing: Listing, run: ReturnType<typeof runner>): MenuItem[
   const setStatus = (status: Listing["status"]) => () => api(path, { method: "PATCH", body: { status } });
   const renew = () => api(`${path}/renew`, { method: "POST" });
   const items: MenuItem[] = [{ label: "View listing", icon: Eye, href: `/listing/${listing.id}` }];
+  if (listing.status !== "REMOVED") items.push({ label: "Edit listing", icon: Pencil, href: `/dashboard/listings/${listing.id}` });
   if (listing.status === "ACTIVE") {
     items.push({
       label: "Mark as sold",
