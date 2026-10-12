@@ -2,7 +2,8 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BadgeCheck, ChevronDown, Clock, MessageCircle, Phone, Star } from "lucide-react";
-import type { Listing, Profile, Review, Storefront } from "@/lib/types";
+import type { Listing, Profile, Review, ReviewEligibility, Storefront } from "@/lib/types";
+import { ReviewForm, ReviewReply } from "@/components/review-form";
 import { api, apiOrNull, getSessionOrNull } from "@/lib/api/server";
 import { trustLabel } from "@/lib/format";
 import { seedColor } from "@/lib/placeholder";
@@ -47,6 +48,9 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
   ]);
   const { rating } = user;
   const isMe = user.id === session?.me.id;
+  // Who may review is the API's call (only after a real exchange); ask only when it could be yes.
+  const eligibility = session && !isMe ? await api<ReviewEligibility>(`/users/${path}/review-eligibility`) : null;
+  const firstName = user.name.split(" ")[0];
   const since = new Date(user.memberSince).toLocaleDateString("en-US", { year: "numeric", month: "long" });
   const { label } = trustLabel(user.trustScore);
 
@@ -174,6 +178,12 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
           <h2 id="reviews-heading" className="text-2xl font-bold tracking-[-0.02em]">
             Reviews
           </h2>
+          {eligibility?.canReview && <ReviewForm userId={user.id} firstName={firstName} />}
+          {eligibility?.reason === "NO_CONVERSATION" && (
+            <p className="mt-2 text-sm text-subdued">
+              Reviews come from people who&apos;ve dealt with {firstName}: you can leave one after you&apos;ve chatted about a deal.
+            </p>
+          )}
           {userReviews.length === 0 ? (
             <p className="mt-4 text-subdued">No reviews yet.</p>
           ) : (
@@ -193,6 +203,7 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
                     <p className="mt-3 text-xs text-subdued">
                       {new Date(review.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
                     </p>
+                    <ReviewReply reviewId={review.id} reply={review.reply} canReply={isMe} />
                   </li>
                 );
               })}

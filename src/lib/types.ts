@@ -116,6 +116,14 @@ export interface Review {
   comment?: string;
   createdAt: string;
   from: SellerSummary;
+  /** The reviewed person's public answer. */
+  reply?: { body: string; at: string };
+}
+
+/** Whether the signed-in person may review someone: only after a chat where both wrote, and once. */
+export interface ReviewEligibility {
+  canReview: boolean;
+  reason?: "SELF" | "NO_CONVERSATION" | "ALREADY_REVIEWED";
 }
 
 export interface Message {
