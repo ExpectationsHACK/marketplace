@@ -12,6 +12,7 @@ import { toast } from "@/lib/toast-store";
 import { Avatar, Cover } from "@/components/ui/cover";
 import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
 import { copyText } from "@/components/library-actions";
+import { WhatsAppNumber } from "./whatsapp-number";
 
 // Only claims the product already makes; plan pricing and limits aren't decided yet.
 const PLAN_COPY = {
@@ -24,7 +25,6 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
   const router = useRouter();
   const [name, setName] = useState(storefront?.name ?? "");
   const [bio, setBio] = useState(storefront?.bio ?? "");
-  const [whatsapp, setWhatsapp] = useState(storefront?.whatsappNumber ?? "");
   const [city, setCity] = useState(storefront?.city ?? "");
   const [domain, setDomain] = useState(storefront?.customDomain ?? "");
   const [saving, setSaving] = useState(false);
@@ -35,14 +35,13 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
   // leaves these fields alone, so unsaved typing survives it.
   // Adjusted during render, per React's guidance for derived state.
   const key = storefront
-    ? JSON.stringify([storefront.id, storefront.name, storefront.bio, storefront.whatsappNumber, storefront.city, storefront.customDomain ?? ""])
+    ? JSON.stringify([storefront.id, storefront.name, storefront.bio, storefront.city, storefront.customDomain ?? ""])
     : null;
   const [syncedKey, setSyncedKey] = useState(key);
   if (storefront && key !== syncedKey) {
     setSyncedKey(key);
     setName(storefront.name);
     setBio(storefront.bio);
-    setWhatsapp(storefront.whatsappNumber);
     setCity(storefront.city);
     setDomain(storefront.customDomain ?? "");
   }
@@ -60,7 +59,7 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
   }
 
   const dirty =
-    name !== storefront.name || bio !== storefront.bio || whatsapp !== storefront.whatsappNumber || city !== storefront.city;
+    name !== storefront.name || bio !== storefront.bio || city !== storefront.city;
   const plan = PLAN_COPY[storefront.plan];
   const shopUrl = `sokoni.africa/s/${storefront.slug}`;
 
@@ -72,7 +71,7 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
     try {
       await api(`/storefronts/${encodeURIComponent(storefront!.id)}`, {
         method: "PATCH",
-        body: { name: name.trim(), bio, whatsappNumber: whatsapp, city: city.trim() },
+        body: { name: name.trim(), bio, city: city.trim() },
       });
       toast("Shop details saved");
       router.refresh();
@@ -155,25 +154,13 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
             </div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <label htmlFor="shop-whatsapp" className={labelStyles}>
-                  WhatsApp number
-                </label>
-                <input
-                  id="shop-whatsapp"
-                  type="tel"
-                  inputMode="tel"
-                  value={whatsapp}
-                  onChange={(e) => setWhatsapp(e.target.value)}
-                  className={`${inputStyles} ${fieldHeight}`}
-                />
-              </div>
-              <div>
                 <label htmlFor="shop-city" className={labelStyles}>
                   City
                 </label>
                 <input id="shop-city" value={city} onChange={(e) => setCity(e.target.value)} className={`${inputStyles} ${fieldHeight}`} />
               </div>
             </div>
+            <WhatsAppNumber storefront={storefront} />
             {error && <p className="text-sm text-negative">{error}</p>}
             <button type="submit" disabled={saving || !dirty || !name.trim()} className={buttonStyles("primary", "md")}>
               {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
