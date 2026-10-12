@@ -20,6 +20,7 @@ npm run dev      # Next dev server (Turbopack). In the Claude desktop app use th
 npm run build    # Production build; must stay green. Every page renders per request, so the build never calls the API
 npm run lint     # ESLint (flat config)
 npm test         # Vitest: proxy, session and uploads routes, safeNext, same-site and IP helpers
+npm run test:e2e # Playwright browser tests (e2e/) against the running dev server and API, in Edge locally
 npx tsc --noEmit # Typecheck (run `npx next typegen` first on a fresh clone, for PageProps/RouteContext)
 ```
 

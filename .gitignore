@@ -46,3 +46,8 @@ next-env.d.ts
 
 # The example env file is documentation, not a secret.
 !.env.example
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

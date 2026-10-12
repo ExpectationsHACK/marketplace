@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { CloudOff } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
+import { reportError } from "@/lib/sentry";
 
 // A page couldn't load its data, most often because the API is unreachable.
 export default function PageError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reportError(error);
   }, [error]);
 
   return (

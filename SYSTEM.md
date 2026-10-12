@@ -74,9 +74,12 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SOKONI_API_URL` | `http://localhost:4000` | Read by this server only (no `NEXT_PUBLIC_`). In production, the API's private address |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | unset | Server and browser error tracking (`src/instrumentation.ts`, `src/instrumentation-client.ts`). Without them, Sentry's code is never loaded. Reports are scrubbed in `src/lib/sentry.ts` |
 
 ## Tests and checks
 
 - `npm test` runs Vitest on the security-critical code: the proxy, the session route, the uploads route, `safeNext`, `fromThisSite`, `clientIp` and error mapping.
 - `npx tsc --noEmit`, `npm run lint` and `npm run build` must stay green.
+- `npm run test:e2e` runs Playwright browser tests (`e2e/`): browse and open a listing, a 375px phone check, and sign up → post an ad → see it live → sign out. Locally they reuse your running dev server and API, in the installed Edge; each run signs up a fresh test number and takes its listing down again.
+- **CI** (`.github/workflows/ci.yml`) runs the checks above on every push and PR, then the browser tests against a freshly seeded API checked out from `ExpectationsHACK/marketplace-backend` (add a `BACKEND_REPO_TOKEN` secret if that repository is private). **Dependabot** opens weekly, grouped update PRs.
 - UI changes are verified in the browser against a running API (see `CLAUDE.md`, "Verifying UI changes").

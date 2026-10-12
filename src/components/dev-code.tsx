@@ -1,7 +1,7 @@
 /**
- * Development only. No SMS provider is connected yet, so a development API
- * echoes the one-time code; production never sends it (the API refuses to
- * start with OTP_DEV_ECHO on).
+ * Development only. A development API (SMS_PROVIDER=log, OTP_DEV_ECHO=true)
+ * echoes the one-time code instead of texting it; production never sends it
+ * (the API refuses to start with OTP_DEV_ECHO on).
  */
 export function DevCode({ code }: { code: string }) {
   return (
