@@ -126,12 +126,16 @@ export interface ReviewEligibility {
   reason?: "SELF" | "NO_CONVERSATION" | "ALREADY_REVIEWED";
 }
 
+export type ScamSignal = "UPFRONT_PAYMENT" | "CODE_REQUEST" | "OFF_PLATFORM_PAYMENT" | "LINK";
+
 export interface Message {
   id: string;
   conversationId: string;
   senderId: string;
   body: string;
   createdAt: string;
+  /** Scam patterns the API spotted in this message; the reader sees a caution. */
+  warnings?: ScamSignal[];
 }
 
 /** One chat, from the signed-in user's side. */
@@ -145,6 +149,10 @@ export interface ConversationSummary {
   lastMessage?: Message;
   lastMessageAt: string;
   unread: boolean;
+  /** False while either person has blocked the other. */
+  canReply: boolean;
+  /** I blocked them (offer "Unblock"). */
+  blockedByMe: boolean;
 }
 
 export interface Conversation extends ConversationSummary {

@@ -16,6 +16,7 @@ import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { SaveButton } from "@/components/library-actions";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { MessageWarning } from "@/components/chat-safety";
 
 /**
  * The right-hand view (Spotify desktop's now-playing slot), showing the
@@ -157,7 +158,7 @@ function ChatDetail({
           {recent.map((m) => {
             const mine = m.senderId === myId;
             return (
-              <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+              <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                 <p
                   className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-sm ${
                     mine ? "rounded-br-md bg-accent text-on-accent" : "rounded-bl-md bg-surface-hi text-fg"
@@ -165,10 +166,16 @@ function ChatDetail({
                 >
                   {m.body}
                 </p>
+                {!mine && <MessageWarning warnings={m.warnings} compact />}
               </li>
             );
           })}
         </ul>
+        {!chat.canReply ? (
+          <p className="mt-3 text-sm text-subdued">
+            {chat.blockedByMe ? "You blocked this person. Unblock them from the chat to reply." : "You can't reply to this conversation."}
+          </p>
+        ) : (
         <form onSubmit={send} className="mt-3 flex items-center gap-2">
           <label htmlFor="panel-reply" className="sr-only">
             Reply to {other.name}
@@ -191,6 +198,7 @@ function ChatDetail({
             <ArrowUp className="size-5" strokeWidth={2.5} aria-hidden />
           </button>
         </form>
+        )}
         {whatsapp && listing && (
           <WhatsAppButton
             number={whatsapp}

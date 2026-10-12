@@ -11,6 +11,7 @@ import { markRead, openConversation, sendMessage, useChats, useThread } from "@/
 import { Avatar, Cover } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
+import { BlockedNotice, ChatMenu, MessageWarning } from "@/components/chat-safety";
 
 function stamp(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -164,10 +165,11 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                   {other.verified && <VerifiedBadge size={16} label="ID verified" />}
                 </span>
               </Link>
+              <div className="ml-auto flex shrink-0 items-center gap-2">
               {listing && (
                 <Link
                   href={`/listing/${listing.id}`}
-                  className="ml-auto hidden max-w-[16rem] items-center gap-2 rounded-md bg-tint p-1.5 pr-3 transition-colors hover:bg-tint-hi sm:flex"
+                  className="hidden max-w-[16rem] items-center gap-2 rounded-md bg-tint p-1.5 pr-3 transition-colors hover:bg-tint-hi sm:flex"
                 >
                   <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-9 shrink-0" decorative />
                   <span className="min-w-0 text-sm">
@@ -176,6 +178,8 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                   </span>
                 </Link>
               )}
+              <ChatMenu chat={active} />
+              </div>
             </header>
 
             <div ref={threadRef} className="pane-scroll min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4 sm:px-4">
@@ -193,7 +197,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 const mine = m.senderId === me?.id;
                 const pending = m.id.startsWith("pending-");
                 return (
-                  <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                  <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                     <div
                       className={`max-w-[78%] rounded-2xl px-3.5 py-2 ${
                         mine ? "rounded-br-md bg-accent text-on-accent" : "rounded-bl-md bg-surface-hi text-fg"
@@ -204,11 +208,15 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                         {pending ? "Sending…" : stamp(m.createdAt)}
                       </p>
                     </div>
+                    {!mine && <MessageWarning warnings={m.warnings} />}
                   </div>
                 );
               })}
             </div>
 
+            {!active.canReply ? (
+              <BlockedNotice chat={active} />
+            ) : (
             <form onSubmit={onSend} className="flex items-center gap-2 border-t border-line p-3">
               <label htmlFor="message-draft" className="sr-only">
                 Message {other.name}
@@ -231,6 +239,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 <ArrowUp className="size-5" strokeWidth={2.5} aria-hidden />
               </button>
             </form>
+            )}
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center p-6 text-subdued">Pick a conversation</div>
