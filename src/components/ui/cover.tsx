@@ -97,9 +97,9 @@ export function Cover({
         className={`relative overflow-hidden ${rounded} ${className}`}
         style={{ backgroundColor: fill }}
       >
-        {/* Uploaded photos, already sized in the browser before upload; next/image would add nothing. */}
+        {/* Uploaded photos are sized by the API (1600px WebP plus a 480px thumbnail); next/image would add nothing. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
+        <img src={image} srcSet={photoSrcSet(image)} sizes="(max-width: 640px) 50vw, 320px" alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
       </div>
     );
   }
@@ -153,6 +153,12 @@ export function Avatar({
       <span className="relative">{initials(name)}</span>
     </span>
   );
+}
+
+/** Photos uploaded since the API began resizing have a 480px thumbnail beside them (<uuid>-480.webp). */
+export function photoSrcSet(image: string): string | undefined {
+  const m = /^(\/uploads\/[0-9a-f-]{36})\.webp$/.exec(image);
+  return m ? `${m[1]}-480.webp 480w, ${image} 1600w` : undefined;
 }
 
 /**

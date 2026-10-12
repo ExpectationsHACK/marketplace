@@ -3,8 +3,8 @@ import { API_URL } from "@/lib/api/config";
 // Uploaded photos live on the API server (/uploads/<uuid>.<ext>). Serving them
 // through this origin keeps image URLs relative, so records never embed a host.
 
-// Public uploads are photos with UUID names; documents (and PDFs) are never public.
-const SAFE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+// Public uploads are photos with UUID names (and each one's -480 thumbnail); documents (and PDFs) are never public.
+const SAFE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(-480)?\.(jpg|png|webp)$/;
 
 export async function GET(_request: Request, ctx: RouteContext<"/uploads/[...path]">) {
   const { path } = await ctx.params;
