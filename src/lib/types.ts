@@ -142,6 +142,13 @@ export interface Message {
   offer?: { amount: number; currency: string; status: OfferStatus };
 }
 
+/** A shop owner's numbers (GET /storefronts/:id/stats): one entry per day, oldest first. */
+export interface ShopStats {
+  days: { day: string; views: number; whatsappTaps: number }[];
+  totals: { views: number; whatsappTaps: number };
+  followers: number;
+}
+
 /** The newest offer in a chat is the live one; a new offer withdraws any still pending. */
 export type OfferStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN";
 

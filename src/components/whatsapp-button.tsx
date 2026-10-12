@@ -32,6 +32,7 @@ export function WhatsAppButton({
   variant = "white",
   size = "md",
   className = "",
+  onClick,
 }: {
   number: string;
   message: string;
@@ -39,12 +40,15 @@ export function WhatsAppButton({
   variant?: "white" | "outline";
   size?: "sm" | "md" | "lg";
   className?: string;
+  /** e.g. counting the tap for the shop's stats; the link opens WhatsApp regardless. */
+  onClick?: () => void;
 }) {
   return (
     <a
       href={toWaLink(number, message)}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={onClick}
       className={buttonStyles(variant, size, className)}
     >
       <WhatsAppGlyph className={size === "sm" ? "size-4" : "size-5"} />

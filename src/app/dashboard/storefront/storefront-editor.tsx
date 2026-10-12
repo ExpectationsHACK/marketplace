@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ExternalLink, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
-import type { Product, Storefront } from "@/lib/types";
+import type { Product, ShopStats, Storefront } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
@@ -14,6 +14,8 @@ import { uploadPhoto } from "@/lib/image";
 import { buttonStyles, fieldHeight, iconButtonStyles, inputStyles, labelStyles } from "@/components/ui/button";
 import { copyText } from "@/components/library-actions";
 import { WhatsAppNumber } from "./whatsapp-number";
+import { ProductImport } from "./product-import";
+import { ShopStatsPanel } from "./shop-stats";
 
 // Only claims the product already makes; plan pricing and limits aren't decided yet.
 const PLAN_COPY = {
@@ -22,7 +24,7 @@ const PLAN_COPY = {
   BUSINESS: { name: "Business", body: "Unlimited catalog items, priority placement in search, and dedicated support." },
 } as const;
 
-export function StorefrontEditor({ storefront, catalog }: { storefront: Storefront | null; catalog: Product[] }) {
+export function StorefrontEditor({ storefront, catalog, stats }: { storefront: Storefront | null; catalog: Product[]; stats: ShopStats | null }) {
   const router = useRouter();
   const [name, setName] = useState(storefront?.name ?? "");
   const [bio, setBio] = useState(storefront?.bio ?? "");
@@ -119,6 +121,8 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
           <ExternalLink className="-mr-1 size-4" aria-hidden />
         </Link>
       </div>
+
+      {stats && <ShopStatsPanel stats={stats} />}
 
       <div className="grid grid-cols-1 gap-10 @4xl/main:grid-cols-[minmax(0,1fr)_20rem]">
         <form onSubmit={saveDetails} aria-labelledby="details-heading" className="max-w-2xl">
@@ -220,6 +224,9 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
             <Plus className="-ml-1 size-4" strokeWidth={3} aria-hidden />
             Add product
           </Link>
+        </div>
+        <div className="mb-4">
+          <ProductImport storefrontId={storefront.id} defaultCurrency={catalog[0]?.currency ?? "NGN"} />
         </div>
         {catalog.length === 0 ? (
           <p className="rounded-lg bg-surface p-6 text-subdued">

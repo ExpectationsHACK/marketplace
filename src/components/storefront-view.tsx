@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ellipsis, Link2, Pencil, User } from "lucide-react";
 import type { Listing, Product, PublicUser, Storefront } from "@/lib/types";
 import { formatPrice, trustLabel } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { recordShopEvent } from "@/lib/shop-stats";
 import { seedColor } from "@/lib/placeholder";
 import { Cover, ShopLogo } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
@@ -78,6 +79,12 @@ export function StorefrontView({
   const { me } = useSession();
   const [showAll, setShowAll] = useState(false);
   const isMine = storefront.ownerId === me?.id;
+  const tap = () => recordShopEvent(storefront.id, "WHATSAPP_TAP");
+
+  // A visit counts toward the seller's stats (the API skips the owner's own).
+  useEffect(() => {
+    recordShopEvent(storefront.id, "VIEW");
+  }, [storefront.id]);
   const shown = showAll ? catalog : catalog.slice(0, CATALOG_PREVIEW);
   const shopPath = `/s/${storefront.slug}`;
   const firstName = owner?.name.split(" ")[0];
@@ -123,6 +130,7 @@ export function StorefrontView({
               size="sm"
               label="Order"
               message={`Hi ${storefront.name}, I found your shop on Sokoni and I'd like to order.`}
+              onClick={tap}
             />
           ) : undefined
         }
@@ -141,6 +149,7 @@ export function StorefrontView({
                   className="w-full sm:w-auto"
                   label="Order on WhatsApp"
                   message={`Hi ${storefront.name}, I found your shop on Sokoni and I'd like to order.`}
+                  onClick={tap}
                 />
               )
             )}
@@ -215,6 +224,7 @@ export function StorefrontView({
                           size="sm"
                           className="justify-self-end"
                           label={product.inStock ? "Order" : "Restock?"}
+                          onClick={tap}
                           message={
                             product.inStock
                               ? `Hi ${storefront.name}, I'd like to order "${product.title}" (${formatPrice(product.price, product.currency)}) from your Sokoni shop.`
