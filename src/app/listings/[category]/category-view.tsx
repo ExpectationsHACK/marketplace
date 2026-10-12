@@ -10,12 +10,15 @@ import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ListingCard } from "@/components/listing-card";
 import { pagePad } from "@/components/shelf";
 import { SaveSearchButton } from "@/components/alerts";
+import { NearMeChip } from "@/components/near-me";
 import { SORTS, type Sort } from "./sorts";
 
 interface Filters {
   city: string | null;
   verifiedOnly: boolean;
   sort: Sort;
+  /** "Near me": the searcher's rounded position, kept in the URL. */
+  near: { lat: number; lng: number } | null;
 }
 
 export function CategoryView({
@@ -32,7 +35,7 @@ export function CategoryView({
   results: Page<Listing>;
 }) {
   const meta = categoryMeta[category];
-  const filtered = filters.city !== null || filters.verifiedOnly;
+  const filtered = filters.city !== null || filters.verifiedOnly || filters.near !== null;
   const pages = Math.max(1, Math.ceil(results.total / results.limit));
 
   // Every filter is a link: the server does the filtering, and back/forward just work.
@@ -41,11 +44,18 @@ export function CategoryView({
     const params = new URLSearchParams();
     if (next.city) params.set("city", next.city);
     if (next.verifiedOnly) params.set("verified", "1");
-    if (next.sort !== "newest") params.set("sort", next.sort);
+    if (next.near) {
+      params.set("lat", String(next.near.lat));
+      params.set("lng", String(next.near.lng));
+    }
+    if (next.sort !== "newest" && (next.sort !== "distance" || next.near)) params.set("sort", next.sort);
     if (patch.page && patch.page > 1) params.set("page", String(patch.page));
     const s = params.toString();
     return s ? `/listings/${category}?${s}` : `/listings/${category}`;
   };
+  // A city and "Near me" are two answers to "where": picking one drops the other.
+  const withoutNear = { near: null, sort: filters.sort === "distance" ? ("newest" as const) : filters.sort };
+  const allCities = filters.city === null && filters.near === null;
 
   return (
     <div className="relative isolate">
@@ -77,18 +87,18 @@ export function CategoryView({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Filter listings" className="flex flex-wrap gap-2">
             <Link
-              href={href({ city: null })}
+              href={href({ city: null, ...withoutNear })}
               replace
               scroll={false}
-              aria-current={filters.city === null ? "true" : undefined}
-              className={chipStyles(filters.city === null)}
+              aria-current={allCities ? "true" : undefined}
+              className={chipStyles(allCities)}
             >
               All cities
             </Link>
             {cities.map((c) => (
               <Link
                 key={c}
-                href={href({ city: filters.city === c ? null : c })}
+                href={href({ city: filters.city === c ? null : c, ...withoutNear })}
                 replace
                 scroll={false}
                 aria-current={filters.city === c ? "true" : undefined}
@@ -107,9 +117,14 @@ export function CategoryView({
               <VerifiedBadge size={14} label={null} />
               Verified sellers
             </Link>
+            <NearMeChip
+              active={filters.near !== null}
+              hrefFor={(near) => href(near ? { near, city: null, sort: "distance" } : withoutNear)}
+            />
           </div>
           <div className="flex items-center gap-2">
-          <SaveSearchButton key={`${category}-${filters.city ?? ""}`} category={category} city={filters.city} />
+          {/* Saved searches match on category and city, not a position. */}
+          {!filters.near && <SaveSearchButton key={`${category}-${filters.city ?? ""}`} category={category} city={filters.city} />}
           <Menu
             label="Sort listings"
             buttonClassName="inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-semibold text-subdued transition-colors hover:text-fg"
@@ -119,7 +134,7 @@ export function CategoryView({
                 <ArrowDownWideNarrow className="size-4" aria-hidden />
               </>
             }
-            items={SORTS.map((s) => ({
+            items={SORTS.filter((s) => s.id !== "distance" || filters.near).map((s) => ({
               label: s.label,
               icon: s.id === filters.sort ? Check : undefined,
               href: href({ sort: s.id }),
@@ -134,10 +149,10 @@ export function CategoryView({
               {filtered ? "Nothing matches these filters" : `No ${meta.label.toLowerCase()} listings yet`}
             </p>
             <p className="mt-2 max-w-sm text-subdued">
-              {filtered ? "Try another city, or include unverified sellers." : "Be the first — it takes about a minute."}
+              {filtered ? (filters.near ? "Nothing within 25 km of you yet. Try a city, or all cities." : "Try another city, or include unverified sellers.") : "Be the first — it takes about a minute."}
             </p>
             {filtered ? (
-              <Link href={href({ city: null, verifiedOnly: false })} replace scroll={false} className={buttonStyles("outline", "sm", "mt-6")}>
+              <Link href={href({ city: null, verifiedOnly: false, ...withoutNear })} replace scroll={false} className={buttonStyles("outline", "sm", "mt-6")}>
                 Clear filters
               </Link>
             ) : (

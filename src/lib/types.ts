@@ -106,6 +106,8 @@ export interface Listing {
   expiresAt?: string;
   featured?: boolean;
   seller: SellerSummary;
+  /** Only on "near me" results: kilometres from the searcher. */
+  distanceKm?: number;
 }
 
 export interface Review {

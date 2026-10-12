@@ -55,7 +55,12 @@ export function ListingCard({ listing }: { listing: Listing }) {
       </h3>
       <p className="mt-1.5 flex min-w-0 items-center gap-1 text-sm text-subdued">
         <MapPin className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{listing.location.city}</span>
+        <span className="truncate">
+          {listing.location.city}
+          {listing.distanceKm !== undefined && (
+            <span className="tabular"> · {listing.distanceKm < 1 ? "under 1 km" : `${Math.round(listing.distanceKm)} km`} away</span>
+          )}
+        </span>
       </p>
       <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-subdued">
         <TrustRing score={seller.trustScore} verified={seller.verified} size={14} stroke={2.5} />

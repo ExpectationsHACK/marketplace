@@ -9,7 +9,8 @@ const securityHeaders = [
   // Listing and chat URLs carry ids; other sites (wa.me included) get only the origin.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // The selfie step uses the phone's camera app through a file input, not getUserMedia.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // Location only for this site's own "Near me", only when asked.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
   ...(process.env.NODE_ENV === "production"
     ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
     : []),
