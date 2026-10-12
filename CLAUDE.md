@@ -63,7 +63,8 @@ src/
     api/config.ts           SOKONI_API_URL, the session cookie name, client-IP forwarding (server only)
     api/errors.ts           ApiError + errorMessage() (people-facing text for any thrown error)
     session.tsx             SessionProvider: me, myShop, library; useSession/useLibrary/useLibraryActions; signOut
-    chat-store.ts           chats (polled while shown), threads, sendMessage, markRead + bar/panel UI state
+    chat-store.ts           chats, threads, sendMessage, offers, markRead + bar/panel UI state
+    live.ts                 the tab's server-sent-events connection; stores subscribe with onLive()
     image.ts                shrink photos in the browser, then upload (uploadPhoto); ID documents (uploadVerificationFile)
     safe-next.ts            safeNext(): same-site redirect targets only
     categories.ts  format.ts  placeholder.ts  toast-store.ts
@@ -79,7 +80,7 @@ The data comes from the Sokoni API (`../Monorepo Backend`, NestJS + Prisma). Its
 - **Session.** The root layout loads `getSessionOrNull()`: the user, their shop and their library. That goes into `SessionProvider`, and client components read it with `useSession()` and `useLibrary()`. Signed-out visitors get `me: null`; personal pages call `requireSession(path)`, which redirects to `/signin?next=…`. Await `requireSession` **before** any personal fetch, or a 401 can win the race and show the error page instead of redirecting.
 - **Never swallow Next's control flow.** `cookies()`, `redirect()` and `notFound()` throw internal errors. In a `try/catch` around them, call `unstable_rethrow(error)` first (see `getSessionOrNull`).
 - **Client-only data** is limited to:
-  - the chat store, which polls `/conversations` every 20s and an open thread every 8s, only while visible;
+  - the live connection (`lib/live.ts`, mounted by `components/shell/live-updates.tsx`), which tells the chat and notification stores to refetch. They poll (chats every 20s, an open thread every 8s, only while visible) only while it's down;
   - `useApiData()` for small lazy reads, such as the sidebar's "My ads".
 - **`"use client"` modules export references, not values, to the server.** Shared constants that a server page needs (like the category `SORTS`) go in a plain module.
 - **Photos are uploaded** (`lib/image.ts` shrinks them, then `POST /uploads`). Records store the returned `/uploads/<file>` path, served by `app/uploads/[...path]`.
@@ -145,10 +146,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 
 - **SMS delivery** for sign-in codes. Today a development API shows the code on screen.
 - **Postgres** instead of SQLite, and **object storage** for photos (local disk today).
-- **Live chat push.** The chat store polls today.
 - **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
 - **Plan billing.**
-- **Moderation screens.** The `/admin` verification endpoints exist, with no UI.
-- **Leaving reviews.** `POST /users/:id/reviews` exists, with no form.
 
 Each one belongs behind the API, or in `lib/api` and `lib/chat-store.ts`, not in components.

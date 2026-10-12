@@ -7,6 +7,7 @@ import { MobileHeader, MobileNav } from "@/components/shell/mobile-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { Toaster } from "@/components/ui/toaster";
 import { ChatBar } from "@/components/shell/chat-bar";
+import { LiveUpdates } from "@/components/shell/live-updates";
 import { ChatPanel } from "@/components/shell/chat-panel";
 import { SessionProvider } from "@/lib/session";
 import { getSessionOrNull, sessionWasRefused } from "@/lib/api/server";
@@ -81,6 +82,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <ChatBar />
           </div>
           <MobileNav />
+          <LiveUpdates />
         </SessionProvider>
         <Toaster />
       </body>

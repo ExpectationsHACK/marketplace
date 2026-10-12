@@ -23,7 +23,7 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 2. The page's Server Component fetches what it shows with `api()` or `apiOrNull()`. Nothing is cached across requests, because listings sell and chats move. React `cache()` dedupes repeats within one render, for example between a page and its `generateMetadata`.
 3. HTML arrives personalised: your saved bookmarks are already filled and your own shop says "Edit shop". `SessionProvider` hands the session to Client Components.
 4. **Client-side reads are few on purpose:**
-   - the chat store polls `/api/conversations` every 20 seconds, and an open thread every 8, only while the tab is visible;
+   - one live connection per signed-in tab (`GET /api/me/events`, server-sent events, `lib/live.ts`) says when a chat or the notification badge changed, and the stores refetch. While it's down, the chat store polls `/api/conversations` every 20 seconds and an open thread every 8, only while the tab is visible, and reconnecting triggers a catch-up refresh;
    - `useApiData()` makes small lazy reads, such as the sidebar's "My ads".
 
 **Every page renders per request.** The build never calls the API, and a down API shows `app/error.tsx` ("We couldn't load this page") rather than a blank screen.

@@ -16,7 +16,7 @@ function acceptable(segments: string[]): boolean {
 }
 
 const FORWARD_REQUEST = ["accept", "content-type", "accept-language"];
-const FORWARD_RESPONSE = ["content-type", "cache-control", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset"];
+const FORWARD_RESPONSE = ["content-type", "cache-control", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "x-accel-buffering"];
 
 async function forward(request: NextRequest, ctx: RouteContext<"/api/[...path]">) {
   const { path } = await ctx.params;
@@ -50,6 +50,8 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/[...path]">
       body,
       cache: "no-store",
       redirect: "manual",
+      // The browser leaving ends the upstream call too (matters for the live event stream).
+      signal: request.signal,
     });
   };
 

@@ -3,10 +3,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Conversation, ConversationSummary, Message } from "./types";
 import { api } from "./api/client";
+import { isLive, onLive } from "./live";
 
 // Chats about items: the list behind the desktop chat bar, the chat panel and
-// the inbox, plus each open thread. There's no push channel yet, so whatever
-// is on screen polls while the tab is visible; sending refreshes immediately.
+// the inbox, plus each open thread. News arrives over the live connection
+// (lib/live.ts); if that's down, whatever is on screen polls while the tab is
+// visible. Sending refreshes immediately either way.
 //
 // Also holds the bar/panel UI state: which chat is in focus, and whether the
 // right-hand panel is open.
@@ -16,7 +18,7 @@ const THREAD_POLL_MS = 8_000;
 
 function onVisibleInterval(ms: number, run: () => void) {
   const timer = setInterval(() => {
-    if (document.visibilityState === "visible") run();
+    if (document.visibilityState === "visible" && !isLive()) run();
   }, ms);
   return () => clearInterval(timer);
 }
@@ -127,6 +129,16 @@ export function refreshThread(id: string): Promise<void> {
   threadInflight.set(id, request);
   return request;
 }
+
+// Live news: the list always, a thread only if it's on screen (or cached, so reopening it is current).
+onLive("chat", (id) => {
+  void refreshChats();
+  if (threads.has(id)) void refreshThread(id);
+});
+onLive("resync", () => {
+  void refreshChats();
+  for (const id of threadWatchers.keys()) void refreshThread(id);
+});
 
 /** One chat with its latest messages (oldest first), kept fresh while shown. */
 export function useThread(id: string | null): ThreadState | undefined {

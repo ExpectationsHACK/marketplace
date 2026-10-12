@@ -2,9 +2,11 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "./api/client";
+import { isLive, onLive } from "./live";
 
-// The unread-notifications badge. One poller however many badges are on
-// screen (top bar, mobile header), only while the tab is visible.
+// The unread-notifications badge. Updated by the live connection; while
+// that's down, one poller however many badges are on screen (top bar, mobile
+// header), only while the tab is visible.
 
 const POLL_MS = 60_000;
 let unread = 0;
@@ -41,7 +43,7 @@ export function useUnreadCount(enabled: boolean): number {
     if (watchers++ === 0) {
       void refreshUnread();
       timer = setInterval(() => {
-        if (document.visibilityState === "visible") void refreshUnread();
+        if (document.visibilityState === "visible" && !isLive()) void refreshUnread();
       }, POLL_MS);
     }
     return () => {
@@ -51,6 +53,11 @@ export function useUnreadCount(enabled: boolean): number {
 
   return enabled ? value : 0;
 }
+
+onLive("notification", () => void refreshUnread());
+onLive("resync", () => {
+  if (watchers > 0) void refreshUnread();
+});
 
 export function clearUnread() {
   set(0);
