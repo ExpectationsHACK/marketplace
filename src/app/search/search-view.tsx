@@ -257,7 +257,7 @@ function TopResultCard({ result }: { result: TopResult }) {
     return (
       <article className={base}>
         <div className="size-24">
-          <ShopArt seed={shop.id} name={shop.name} square className="shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
+          <ShopArt seed={shop.id} name={shop.name} image={shop.logoUrl} square className="shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
         </div>
         <h3 className="mt-5 flex items-center gap-2 text-[2rem] font-bold leading-tight tracking-[-0.03em]">
           <Link href={`/s/${shop.slug}`} className={`line-clamp-2 ${stretched}`}>

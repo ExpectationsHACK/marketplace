@@ -7,7 +7,7 @@ import type { Listing, Product, PublicUser, Storefront } from "@/lib/types";
 import { formatPrice, trustLabel } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { seedColor } from "@/lib/placeholder";
-import { Cover } from "@/components/ui/cover";
+import { Cover, ShopLogo } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -31,6 +31,15 @@ const CATALOG_PREVIEW = 5;
  * the catalog's covers printed into it as a faint grayscale texture.
  */
 function ShopBanner({ storefront, catalog }: { storefront: Storefront; catalog: Product[] }) {
+  if (storefront.coverUrl) {
+    return (
+      <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
+        <img src={storefront.coverUrl} alt="" className="size-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+      </div>
+    );
+  }
   const tiles = catalog.length > 0 ? catalog : [{ id: storefront.id, title: storefront.name, category: storefront.category }];
   return (
     <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
@@ -84,6 +93,7 @@ export function StorefrontView({
         titleAdornment={storefront.isVerified ? <VerifiedBadge size={48} label="Verified shop" /> : undefined}
         meta={
           <>
+            {storefront.logoUrl && <ShopLogo shop={storefront} size={28} className="mr-1" />}
             {owner && (
               <>
                 <Link href={`/profile/${owner.id}`} className="inline-flex items-center gap-1.5 font-bold hover:underline">

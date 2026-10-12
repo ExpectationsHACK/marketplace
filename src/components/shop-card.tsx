@@ -3,6 +3,7 @@ import { Store } from "lucide-react";
 import type { Storefront } from "@/lib/types";
 import { initials, seedColor } from "@/lib/placeholder";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
+import { ShopLogo } from "@/components/ui/cover";
 import { FollowButton } from "@/components/library-actions";
 
 /**
@@ -19,16 +20,24 @@ export function ShopCard({ storefront }: { storefront: Storefront }) {
         className="relative mb-3 flex aspect-[4/3] w-full items-end overflow-hidden rounded-md p-3"
         style={{ background: `linear-gradient(160deg, ${color}, color-mix(in srgb, ${color} 55%, #000))` }}
       >
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-fg">
+        <span className="absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-fg">
           <Store className="size-3.5" />
           Shop
         </span>
-        <span
-          className="flex size-14 items-center justify-center rounded-lg text-xl font-extrabold tracking-[-0.03em] text-white shadow-[0_4px_12px_rgb(0_0_0/0.35)] ring-2 ring-white/25"
-          style={{ backgroundColor: `color-mix(in srgb, ${color} 70%, #000)` }}
-        >
-          {initials(storefront.name)}
-        </span>
+        {storefront.coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
+          <img src={storefront.coverUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        )}
+        {storefront.logoUrl ? (
+          <ShopLogo shop={storefront} size={56} className="relative shadow-[0_4px_12px_rgb(0_0_0/0.35)] ring-2 ring-white/25" />
+        ) : (
+          <span
+            className="flex size-14 items-center justify-center rounded-lg text-xl font-extrabold tracking-[-0.03em] text-white shadow-[0_4px_12px_rgb(0_0_0/0.35)] ring-2 ring-white/25"
+            style={{ backgroundColor: `color-mix(in srgb, ${color} 70%, #000)` }}
+          >
+            {initials(storefront.name)}
+          </span>
+        )}
       </div>
       <h3 className="flex items-center gap-1.5 font-semibold text-fg">
         <Link

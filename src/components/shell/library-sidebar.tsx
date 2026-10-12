@@ -8,7 +8,7 @@ import type { Listing } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
 import { useLibrary, useSession } from "@/lib/session";
 import { useApiData } from "@/lib/api/client";
-import { Avatar, Cover, SavedArt } from "@/components/ui/cover";
+import { Cover, SavedArt, ShopLogo } from "@/components/ui/cover";
 import { Menu } from "@/components/ui/menu";
 import { buttonStyles, chipStyles, iconButtonStyles } from "@/components/ui/button";
 
@@ -63,7 +63,7 @@ export function useLibraryRows(filter: Filter, query: string) {
     href: `/s/${shop.slug}`,
     title: shop.name,
     subtitle: `Shop · ${shop.city.split(",")[0]}`,
-    art: <Avatar seed={shop.id} name={shop.name} size={48} />,
+    art: <ShopLogo shop={shop} size={48} />,
     at,
   }));
 
@@ -83,7 +83,7 @@ export function useLibraryRows(filter: Filter, query: string) {
             href: `/s/${myShop.slug}`,
             title: myShop.name,
             subtitle: "Your shop",
-            art: <Avatar seed={myShop.id} name={myShop.name} size={48} />,
+            art: <ShopLogo shop={myShop} size={48} />,
             pinned: true,
           },
         ]

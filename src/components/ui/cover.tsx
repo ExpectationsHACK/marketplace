@@ -155,20 +155,72 @@ export function Avatar({
   );
 }
 
+/**
+ * A shop's square logo tile: the uploaded logo, or a monogram in the shop's
+ * color. Square, never round: this is a business, not a person.
+ */
+export function ShopLogo({
+  shop,
+  size = 40,
+  className = "",
+}: {
+  shop: { id: string; name: string; logoUrl?: string };
+  size?: number;
+  className?: string;
+}) {
+  const radius = size >= 48 ? "rounded-lg" : "rounded-md";
+  if (shop.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
+      <img
+        src={shop.logoUrl}
+        alt=""
+        width={size}
+        height={size}
+        className={`shrink-0 bg-tint object-cover ${radius} ${className}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={`inline-flex shrink-0 select-none items-center justify-center font-extrabold tracking-[-0.03em] text-white ${radius} ${className}`}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.max(10, size * 0.36),
+        background: `radial-gradient(110% 110% at 25% 15%, rgb(255 255 255 / 0.22), transparent 60%), ${seedColor(shop.id)}`,
+      }}
+    >
+      {initials(shop.name)}
+    </span>
+  );
+}
+
 /** Fluid circular shop art that fills its column; the monogram scales with it. */
 export function ShopArt({
   seed,
   name,
+  image,
   square = false,
   className = "",
 }: {
   seed: string;
   name: string;
+  /** An uploaded logo; the monogram is the fallback. */
+  image?: string;
   /** Businesses get a square logo tile; people stay round. */
   square?: boolean;
   className?: string;
 }) {
   const shape = square ? "rounded-lg" : "rounded-full";
+  if (image) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
+      <img src={image} alt="" className={`aspect-square w-full object-cover ${shape} ${className}`} />
+    );
+  }
   return (
     <div className={`@container aspect-square w-full ${shape} ${className}`} aria-hidden>
       <div

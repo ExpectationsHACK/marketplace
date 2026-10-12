@@ -8,7 +8,7 @@ import { categoryMeta } from "@/lib/categories";
 import { formatPrice, timeAgo, trustLabel } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { seedColor } from "@/lib/placeholder";
-import { Avatar, Cover } from "@/components/ui/cover";
+import { Avatar, Cover, ShopLogo } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -282,7 +282,7 @@ export function SellerCard({
           href={`/s/${storefront.slug}`}
           className="mt-4 flex items-center gap-3 rounded-md bg-tint p-2 transition-colors hover:bg-tint-hi"
         >
-          <Avatar seed={storefront.id} name={storefront.name} size={40} />
+          <ShopLogo shop={storefront} size={40} />
           <span className="min-w-0">
             <span className="block text-xs text-subdued">Also runs a shop</span>
             <span className="block truncate font-bold text-fg">{storefront.name}</span>

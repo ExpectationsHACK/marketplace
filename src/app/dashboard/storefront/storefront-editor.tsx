@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ExternalLink, Link2, Plus } from "lucide-react";
+import { ExternalLink, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
 import type { Product, Storefront } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
-import { Avatar, Cover } from "@/components/ui/cover";
-import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
+import { Cover, ShopLogo } from "@/components/ui/cover";
+import { uploadPhoto } from "@/lib/image";
+import { buttonStyles, fieldHeight, iconButtonStyles, inputStyles, labelStyles } from "@/components/ui/button";
 import { copyText } from "@/components/library-actions";
 import { WhatsAppNumber } from "./whatsapp-number";
 
@@ -99,7 +100,7 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
     <div className="space-y-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          <Avatar seed={storefront.id} name={storefront.name} size={56} />
+          <ShopLogo shop={storefront} size={56} />
           <div className="min-w-0">
             <h2 className="truncate text-2xl font-bold tracking-[-0.02em]">{storefront.name}</h2>
             <button
@@ -160,6 +161,7 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
                 <input id="shop-city" value={city} onChange={(e) => setCity(e.target.value)} className={`${inputStyles} ${fieldHeight}`} />
               </div>
             </div>
+            <ShopImages storefront={storefront} />
             <WhatsAppNumber storefront={storefront} />
             {error && <p className="text-sm text-negative">{error}</p>}
             <button type="submit" disabled={saving || !dirty || !name.trim()} className={buttonStyles("primary", "md")}>
@@ -238,9 +240,88 @@ export function StorefrontEditor({ storefront, catalog }: { storefront: Storefro
   );
 }
 
+/**
+ * Logo and cover, each saved the moment it's uploaded (or removed); they
+ * aren't part of the details form. Until they're set, the shop uses its
+ * generated monogram and the catalog-texture banner.
+ */
+function ShopImages({ storefront }: { storefront: Storefront }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<"logoUrl" | "coverUrl" | null>(null);
+
+  async function save(field: "logoUrl" | "coverUrl", file: File | null) {
+    setBusy(field);
+    try {
+      const value = file ? await uploadPhoto(file) : null;
+      await api(`/storefronts/${encodeURIComponent(storefront.id)}`, { method: "PATCH", body: { [field]: value } });
+      const what = field === "logoUrl" ? "Logo" : "Cover";
+      toast(value ? `${what} updated` : `${what} removed`);
+      router.refresh();
+    } catch (err) {
+      toast(errorMessage(err, "We couldn't save that image. Try a JPG or PNG."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const slot = (field: "logoUrl" | "coverUrl", label: string, preview: React.ReactNode) => {
+    const id = `shop-${field}`;
+    const has = Boolean(storefront[field]);
+    return (
+      <div className="flex items-center gap-4">
+        {preview}
+        <div className="flex flex-wrap gap-2">
+          <label htmlFor={id} className={buttonStyles("outline", "sm", `cursor-pointer has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)] ${busy ? "pointer-events-none opacity-60" : ""}`)}>
+            <ImagePlus className="-ml-1 size-4" aria-hidden />
+            {busy === field ? "Uploading…" : has ? `Change ${label}` : `Upload ${label}`}
+            <input
+              id={id}
+              type="file"
+              accept="image/*"
+              disabled={busy !== null}
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void save(field, file);
+              }}
+            />
+          </label>
+          {has && (
+            <button type="button" disabled={busy !== null} onClick={() => save(field, null)} className={buttonStyles("ghost", "sm", "px-2")}>
+              Remove
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <fieldset className="space-y-4">
+      <legend className={labelStyles}>Logo and cover</legend>
+      {slot("logoUrl", "logo", <ShopLogo shop={storefront} size={64} />)}
+      {slot(
+        "coverUrl",
+        "cover",
+        storefront.coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
+          <img src={storefront.coverUrl} alt="" className="h-16 w-28 shrink-0 rounded-md object-cover" />
+        ) : (
+          <span aria-hidden className="flex h-16 w-28 shrink-0 items-center justify-center rounded-md bg-tint text-xs text-subdued">
+            No cover
+          </span>
+        ),
+      )}
+      <p className="text-sm text-subdued">The cover runs across the top of your shop page and its card. Wide photos work best.</p>
+    </fieldset>
+  );
+}
+
 function ProductRow({ product }: { product: Product }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [price, setPrice] = useState(String(product.price));
   const [busy, setBusy] = useState(false);
 
@@ -256,6 +337,19 @@ function ProductRow({ product }: { product: Product }) {
       return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await api(`/products/${encodeURIComponent(product.id)}`, { method: "DELETE" });
+      toast(`${product.title} deleted`);
+      router.refresh();
+    } catch (err) {
+      toast(errorMessage(err, "We couldn't delete that. Try again."));
+      setBusy(false);
+      setConfirming(false);
     }
   }
 
@@ -341,6 +435,22 @@ function ProductRow({ product }: { product: Product }) {
         </span>
         <span className="w-[5.5rem] text-left">{product.inStock ? "In stock" : "Out of stock"}</span>
       </button>
+
+      {confirming ? (
+        <div role="group" aria-label={`Delete ${product.title}?`} className="flex items-center gap-2">
+          <span className="text-sm text-fg">Delete for good?</span>
+          <button type="button" disabled={busy} onClick={remove} className={buttonStyles("outline", "sm", "text-negative")}>
+            Delete
+          </button>
+          <button type="button" onClick={() => setConfirming(false)} className={buttonStyles("ghost", "sm", "px-2")}>
+            Keep
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setConfirming(true)} aria-label={`Delete ${product.title}`} className={iconButtonStyles("sm")}>
+          <Trash2 className="size-4" aria-hidden />
+        </button>
+      )}
     </li>
   );
 }
