@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   LayoutDashboard,
   LogOut,
+  MonitorSmartphone,
   MessageCircle,
   Plus,
   Search,
@@ -197,7 +198,8 @@ export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
           : [{ label: "Open a shop", icon: Store, href: "/onboarding" }]),
         { label: me.verified ? "Verification" : "Get verified", icon: BadgeCheck, href: "/verify", divider: true },
         ...(me.role !== "USER" ? [{ label: "Moderation", icon: ShieldCheck, href: "/admin" }] : []),
-        { label: "Sign out", icon: LogOut, onSelect: () => void signOut(), divider: true },
+        { label: "Signed-in devices", icon: MonitorSmartphone, href: "/account/devices", divider: true },
+        { label: "Sign out", icon: LogOut, onSelect: () => void signOut() },
       ]}
     />
   );

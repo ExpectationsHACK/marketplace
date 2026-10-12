@@ -50,9 +50,22 @@ describe("/auth/session", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it("signs out by expiring the cookie", async () => {
-    const res = await DELETE();
+  it("keeps the refresh token in its own httpOnly cookie, and sends a device label", async () => {
+    upstream.mockResolvedValue(Response.json({ accessToken: token(), refreshToken: "r".repeat(43), isNewUser: false, user: { id: "u1" } }));
+    const res = await POST(signIn({ "user-agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36" }));
+    const cookies = res.headers.getSetCookie();
+    expect(cookies.find((c) => c.startsWith("sokoni_refresh="))).toMatch(/HttpOnly/i);
+    expect(JSON.parse(String(upstream.mock.calls[0][1]?.body)).device).toBe("Chrome on Android");
+  });
+
+  it("signs out by ending the session at the API and expiring both cookies", async () => {
+    upstream.mockResolvedValue(new Response(null, { status: 204 }));
+    const res = await DELETE(new NextRequest("http://sokoni.test/auth/session", { method: "DELETE", headers: { cookie: "sokoni_refresh=abc" } }));
     expect(res.status).toBe(204);
-    expect(res.headers.get("set-cookie")).toMatch(/sokoni_session=;/);
+    expect(String(upstream.mock.calls[0][0])).toMatch(/\/api\/auth\/logout$/);
+    expect(JSON.parse(String(upstream.mock.calls[0][1]?.body))).toEqual({ refreshToken: "abc" });
+    const cookies = res.headers.getSetCookie().join("\n");
+    expect(cookies).toMatch(/sokoni_session=;/);
+    expect(cookies).toMatch(/sokoni_refresh=;/);
   });
 });

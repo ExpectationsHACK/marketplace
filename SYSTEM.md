@@ -7,7 +7,7 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
                       │
                       ├─ pages ............ Server Components; fetch from the API per request (lib/api/server.ts)
                       ├─ /api/* ........... proxy for the browser; adds Bearer from the cookie (app/api/[...path])
-                      ├─ /auth/session .... sign in (sets the httpOnly cookie) / sign out (clears it)
+                      ├─ /auth/session .... sign in (sets the httpOnly cookie) / sign out (clears them, ends the session)
                       └─ /uploads/* ....... public photos, fetched from the API (app/uploads/[...path])
 ```
 
@@ -44,12 +44,12 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
    - The code request goes through `/api/auth/otp/request`; the proxy never attaches an old session to `auth/*` calls.
    - The code itself goes to **`/auth/session`**. It calls the API, stores the token in the cookie, and returns only the user. The proxy refuses `/api/auth/otp/verify`, so page scripts can't fetch a token.
    - Then a full page load to `next`, which `safeNext()` keeps on this site.
-2. **The cookie:**
-   - It's `sokoni_session`, or `__Host-sokoni_session` in production.
-   - It's httpOnly and `SameSite=Lax`; it's `Secure` in production.
-   - It lives exactly as long as the token: 7 days.
+2. **The cookies:**
+   - `sokoni_session` holds the short-lived access token (15 minutes by default) and lives exactly as long as it; `sokoni_refresh` holds the refresh token for 30 days. In production both get the `__Host-` prefix.
+   - Both are httpOnly and `SameSite=Lax`, and `Secure` in production (`lib/api/tokens.ts`).
+   - **`src/proxy.ts` keeps the session alive:** when the access token is missing or has under a minute left and a refresh cookie exists, it trades it at `POST /auth/refresh` before the request runs, gives that request the new token, and sets both cookies. A refused refresh clears them; an unreachable API changes nothing.
 3. **A dead session is handled, not fatal.** When the API refuses a token (the account was deleted, the secret rotated), server fetches and the proxy retry signed out, pages still render, and the cookie is cleared.
-4. **Sign out:** `DELETE /auth/session`, then a full reload, so client stores (chats, library) can't keep the last person's data.
+4. **Sign out:** `DELETE /auth/session` ends the session at the API (`POST /auth/logout`) and clears both cookies, then a full reload, so client stores (chats, library) can't keep the last person's data. `DELETE /auth/session?everywhere=1` signs out every device; `/account/devices` lists them and signs out one at a time.
 
 ## Security (web app side)
 

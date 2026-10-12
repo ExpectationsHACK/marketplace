@@ -142,6 +142,15 @@ export interface Message {
   offer?: { amount: number; currency: string; status: OfferStatus };
 }
 
+/** One signed-in device (GET /me/sessions). */
+export interface DeviceSession {
+  id: string;
+  device: string;
+  createdAt: string;
+  lastUsedAt: string;
+  current: boolean;
+}
+
 /** GET /admin/sms/usage: texts per day, with cost estimates when a unit cost is configured. */
 export interface SmsUsage {
   provider: "log" | "africastalking" | "twilio";

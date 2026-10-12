@@ -1,20 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { API_URL, SESSION_COOKIE, clientIp, fromThisSite } from "@/lib/api/config";
+import { REFRESH_COOKIE, clearSessionCookies, deviceLabel, setSessionCookies } from "@/lib/api/tokens";
 
-// Sign in: trade a phone + one-time code for the API's access token, and keep
-// that token in an httpOnly cookie. The browser only ever sees the user.
+// Sign in: trade a phone + one-time code for the API's tokens, and keep them
+// in httpOnly cookies. The browser only ever sees the user.
 export async function POST(request: NextRequest) {
   if (!fromThisSite(request.headers)) {
     return NextResponse.json({ statusCode: 403, message: "Cross-site request refused" }, { status: 403 });
   }
 
   const ip = clientIp(request.headers);
+  const sent = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   let upstream: Response;
   try {
     upstream = await fetch(`${API_URL}/api/auth/otp/verify`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", ...(ip ? { "x-forwarded-for": ip } : {}) },
-      body: await request.text(),
+      // The device label for "signed-in devices" comes from here, not from the page.
+      body: JSON.stringify({ ...sent, device: deviceLabel(request.headers.get("user-agent")) || undefined }),
       cache: "no-store",
     });
   } catch {
@@ -24,32 +27,39 @@ export async function POST(request: NextRequest) {
   const body = await upstream.json().catch(() => ({}));
   if (!upstream.ok) return NextResponse.json(body, { status: upstream.status });
 
-  const { accessToken, user, isNewUser } = body as { accessToken: string; user: unknown; isNewUser: boolean };
+  const { accessToken, refreshToken, user, isNewUser } = body as { accessToken: string; refreshToken?: string; user: unknown; isNewUser: boolean };
   const response = NextResponse.json({ user, isNewUser });
-  response.cookies.set(SESSION_COOKIE, accessToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: secondsUntilExpiry(accessToken),
-  });
+  setSessionCookies(response, { accessToken, refreshToken });
   return response;
 }
 
-// Sign out.
-export async function DELETE() {
-  const response = new NextResponse(null, { status: 204 });
-  response.cookies.delete(SESSION_COOKIE);
-  return response;
-}
-
-/** The cookie lives exactly as long as the token it carries. */
-function secondsUntilExpiry(token: string): number {
-  try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { exp?: number };
-    if (payload.exp) return Math.max(0, payload.exp - Math.floor(Date.now() / 1000));
-  } catch {
-    // Unreadable payload: fall through to the API's default lifetime.
+// Sign out: end this device's session at the API too, so the refresh token is dead even if it was copied.
+// ?everywhere=1 signs out every device on the account (and every access token) at once.
+export async function DELETE(request: NextRequest) {
+  if (!fromThisSite(request.headers)) {
+    return NextResponse.json({ statusCode: 403, message: "Cross-site request refused" }, { status: 403 });
   }
-  return 7 * 24 * 60 * 60;
+  const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+  const accessToken = request.cookies.get(SESSION_COOKIE)?.value;
+  if (request.nextUrl.searchParams.get("everywhere") === "1") {
+    const res = accessToken
+      ? await fetch(`${API_URL}/api/auth/logout-all`, { method: "POST", headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" }).catch(() => null)
+      : null;
+    // Only report success when the API really did it; otherwise the person must know it didn't happen.
+    if (!res || !res.ok) {
+      return NextResponse.json({ statusCode: 502, message: "We couldn't sign out your other devices. Try again." }, { status: res?.status === 401 ? 401 : 502 });
+    }
+  } else if (refreshToken) {
+    await fetch(`${API_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+      cache: "no-store",
+    }).catch(() => {
+      // The API is down: the cookies still go, and the session lapses on its own.
+    });
+  }
+  const response = new NextResponse(null, { status: 204 });
+  clearSessionCookies(response);
+  return response;
 }
