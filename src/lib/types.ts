@@ -138,7 +138,12 @@ export interface Message {
   createdAt: string;
   /** Scam patterns the API spotted in this message; the reader sees a caution. */
   warnings?: ScamSignal[];
+  /** Set when the message is an offer on the chat's listing. */
+  offer?: { amount: number; currency: string; status: OfferStatus };
 }
+
+/** The newest offer in a chat is the live one; a new offer withdraws any still pending. */
+export type OfferStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN";
 
 /** One chat, from the signed-in user's side. */
 export interface ConversationSummary {

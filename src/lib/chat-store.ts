@@ -197,6 +197,21 @@ export async function sendMessage(conversationId: string, senderId: string, body
   }
 }
 
+/** An offer (or a counter) on the chat's listing; the thread reloads to show it and the one it replaced. */
+export async function makeOffer(conversationId: string, amount: number): Promise<void> {
+  await api<Message>(`/conversations/${encodeURIComponent(conversationId)}/offers`, { method: "POST", body: { amount } });
+  await Promise.all([refreshThread(conversationId), refreshChats()]);
+}
+
+/** Accept or decline their offer, or withdraw mine. */
+export async function answerOffer(conversationId: string, messageId: string, status: "ACCEPTED" | "DECLINED" | "WITHDRAWN"): Promise<void> {
+  await api<Message>(`/conversations/${encodeURIComponent(conversationId)}/offers/${encodeURIComponent(messageId)}`, {
+    method: "PUT",
+    body: { status },
+  });
+  await Promise.all([refreshThread(conversationId), refreshChats()]);
+}
+
 /** Clears the unread dot once the thread has been shown. */
 export function markRead(conversationId: string) {
   const chat = list.chats.find((c) => c.id === conversationId);

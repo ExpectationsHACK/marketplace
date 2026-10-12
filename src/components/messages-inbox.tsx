@@ -12,6 +12,7 @@ import { Avatar, Cover } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { BlockedNotice, ChatMenu, MessageWarning } from "@/components/chat-safety";
+import { ChatTools, OfferCard } from "@/components/chat-offers";
 
 function stamp(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -196,6 +197,13 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
               {messages.map((m) => {
                 const mine = m.senderId === me?.id;
                 const pending = m.id.startsWith("pending-");
+                if (m.offer) {
+                  return (
+                    <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                      <OfferCard message={{ ...m, offer: m.offer }} mine={mine} />
+                    </div>
+                  );
+                }
                 return (
                   <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                     <div
@@ -217,7 +225,9 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
             {!active.canReply ? (
               <BlockedNotice chat={active} />
             ) : (
-            <form onSubmit={onSend} className="flex items-center gap-2 border-t border-line p-3">
+            <>
+            {me && <ChatTools chat={active} meId={me.id} onPick={setDraft} />}
+            <form onSubmit={onSend} className="flex items-center gap-2 p-3">
               <label htmlFor="message-draft" className="sr-only">
                 Message {other.name}
               </label>
@@ -239,6 +249,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 <ArrowUp className="size-5" strokeWidth={2.5} aria-hidden />
               </button>
             </form>
+            </>
             )}
           </>
         ) : (
