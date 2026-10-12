@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Plus,
   Search,
+  ShieldCheck,
   Store,
   User,
   X,
@@ -193,6 +194,7 @@ export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
           ? [{ label: "Your shop", icon: Store, href: `/s/${storefront.slug}` }]
           : [{ label: "Open a shop", icon: Store, href: "/onboarding" }]),
         { label: me.verified ? "Verification" : "Get verified", icon: BadgeCheck, href: "/verify", divider: true },
+        ...(me.role !== "USER" ? [{ label: "Moderation", icon: ShieldCheck, href: "/admin" }] : []),
         { label: "Sign out", icon: LogOut, onSelect: () => void signOut(), divider: true },
       ]}
     />

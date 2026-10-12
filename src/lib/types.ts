@@ -226,3 +226,38 @@ export interface Upload {
   mimeType: string;
   size: number;
 }
+
+// ---------------------------------------------------------------- moderation (staff only)
+
+export interface VerificationQueueItem {
+  userId: string;
+  user: PublicUser;
+  status: VerificationState;
+  /** API paths that stream the private files to staff; render through the /api proxy. */
+  idDocument?: string;
+  selfie?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
+
+export interface ReportedListing {
+  listing: Listing;
+  reportCount: number;
+  reasons: { reason: string; count: number }[];
+  reports: { id: string; reason: string; details?: string; createdAt: string; reporter: SellerSummary }[];
+  firstReportedAt: string;
+}
+
+export type ModerationActionType = "TAKEDOWN" | "RESTORE" | "DISMISS_REPORTS" | "APPROVE_VERIFICATION" | "REJECT_VERIFICATION";
+
+export interface AuditEntry {
+  id: string;
+  action: ModerationActionType;
+  targetType: "listing" | "user";
+  targetId: string;
+  targetLabel?: string;
+  note?: string;
+  createdAt: string;
+  actor: SellerSummary;
+}
