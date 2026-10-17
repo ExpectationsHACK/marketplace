@@ -13,6 +13,8 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
+  // Locally the dev server compiles each page on first visit, which can take several seconds.
+  expect: { timeout: process.env.CI ? 5_000 : 15_000 },
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,

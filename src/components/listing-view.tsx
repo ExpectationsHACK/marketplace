@@ -80,7 +80,7 @@ export function ListingView({
             <Dot />
             {seller && (
               <Link href={`/profile/${seller.id}`} className="inline-flex items-center gap-1.5 font-bold hover:underline">
-                <Avatar seed={seller.id} name={seller.name} size={24} />
+                <Avatar seed={seller.id} name={seller.name} image={seller.avatarUrl} size={24} />
                 {seller.name}
                 {seller.verified && <VerifiedBadge size={16} label="Verified seller" />}
               </Link>
@@ -247,7 +247,7 @@ export function SellerCard({
     <aside aria-label="Seller" className="h-fit rounded-lg bg-surface p-5">
       <h2 className="font-bold text-fg">Sold by</h2>
       <Link href={`/profile/${seller.id}`} className="group mt-4 flex items-center gap-3">
-        <Avatar seed={seller.id} name={seller.name} size={56} />
+        <Avatar seed={seller.id} name={seller.name} image={seller.avatarUrl} size={56} />
         <span className="min-w-0">
           <span className="flex items-center gap-1.5 text-lg font-bold text-fg group-hover:underline">
             <span className="truncate">{seller.name}</span>

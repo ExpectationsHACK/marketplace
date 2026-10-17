@@ -277,7 +277,7 @@ function TopResultCard({ result }: { result: TopResult }) {
   return (
     <article className={base}>
       <div className="size-24">
-        <ShopArt seed={user.id} name={user.name} className="shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
+        <ShopArt seed={user.id} name={user.name} image={user.avatarUrl} className="shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
       </div>
       <h3 className="mt-5 flex items-center gap-2 text-[2rem] font-bold leading-tight tracking-[-0.03em]">
         <Link href={`/profile/${user.id}`} className={stretched}>
@@ -294,7 +294,7 @@ function TopResultCard({ result }: { result: TopResult }) {
 function PersonCard({ user }: { user: PublicUser }) {
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
-      <ShopArt seed={user.id} name={user.name} className="mb-3 shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
+      <ShopArt seed={user.id} name={user.name} image={user.avatarUrl} className="mb-3 shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
       <h3 className="flex items-center gap-1.5 font-semibold">
         <Link
           href={`/profile/${user.id}`}

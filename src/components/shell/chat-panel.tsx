@@ -231,7 +231,7 @@ function ChatDetail({
         </div>
         <div className="p-4">
           <Link href={`/profile/${other.id}`} className="flex items-center gap-3 hover:underline">
-            <Avatar seed={other.id} name={other.name} size={40} />
+            <Avatar seed={other.id} name={other.name} image={other.avatarUrl} size={40} />
             <span className="flex min-w-0 items-center gap-1.5 font-bold">
               <span className="truncate">{other.name}</span>
               {other.verified && <VerifiedBadge size={16} label="ID verified" />}

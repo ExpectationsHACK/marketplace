@@ -131,14 +131,30 @@ export function Cover({
 export function Avatar({
   seed,
   name,
+  image,
   size = 40,
   className = "",
 }: {
   seed: string;
   name: string;
+  /** A profile photo; the initials are the fallback. */
+  image?: string;
   size?: number;
   className?: string;
 }) {
+  if (image) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
+      <img
+        src={image}
+        alt=""
+        width={size}
+        height={size}
+        className={`inline-block shrink-0 rounded-full bg-tint object-cover ${className}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   return (
     <span
       aria-hidden

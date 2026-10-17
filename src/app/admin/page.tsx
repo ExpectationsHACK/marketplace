@@ -35,7 +35,7 @@ export default async function VerificationQueuePage() {
           <li key={v.userId} className="rounded-lg bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Link href={`/profile/${v.userId}`} className="flex min-w-0 items-center gap-3 hover:underline">
-                <Avatar seed={v.user.id} name={v.user.name} size={40} />
+                <Avatar seed={v.user.id} name={v.user.name} image={v.user.avatarUrl} size={40} />
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{v.user.name}</span>
                   <span className="tabular block text-sm text-subdued">{v.user.phone}</span>

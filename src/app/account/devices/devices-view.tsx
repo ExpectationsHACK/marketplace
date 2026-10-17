@@ -45,7 +45,7 @@ export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
 
   return (
     <>
-      <ul className="mt-8 divide-y divide-line overflow-hidden rounded-lg bg-surface">
+      <ul className="mt-6 divide-y divide-line overflow-hidden rounded-lg bg-surface">
         {sessions.map((s) => {
           const Icon = isPhone(s.device) ? Smartphone : Monitor;
           return (

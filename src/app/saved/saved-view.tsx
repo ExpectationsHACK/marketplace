@@ -37,7 +37,7 @@ export function SavedView() {
         <>
           {me && (
             <span className="inline-flex items-center gap-1.5 font-bold">
-              <Avatar seed={me.id} name={me.name} size={24} />
+              <Avatar seed={me.id} name={me.name} image={me.avatarUrl} size={24} />
               {me.name}
             </span>
           )}

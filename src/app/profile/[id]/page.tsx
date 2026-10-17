@@ -77,7 +77,7 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
     <EntityPage
       color={seedColor(user.id)}
       round
-      art={<ShopArt seed={user.id} name={user.name} />}
+      art={<ShopArt seed={user.id} name={user.name} image={user.avatarUrl} />}
       title={user.name}
       meta={
         <>
@@ -194,7 +194,7 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
                   <li key={review.id} className="rounded-lg bg-surface p-5">
                     <div className="flex items-center justify-between gap-3">
                       <Link href={`/profile/${from.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
-                        <Avatar seed={from.id} name={from.name} size={32} />
+                        <Avatar seed={from.id} name={from.name} image={from.avatarUrl} size={32} />
                         <span className="truncate font-bold">{from.name}</span>
                       </Link>
                       <Stars rating={review.rating} />

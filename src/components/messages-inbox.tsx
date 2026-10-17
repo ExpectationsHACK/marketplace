@@ -7,7 +7,7 @@ import { formatPrice } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
-import { markRead, openConversation, sendMessage, useChats, useThread } from "@/lib/chat-store";
+import { loadEarlier, markRead, openConversation, sendMessage, useChats, useThread } from "@/lib/chat-store";
 import { Avatar, Cover } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -51,6 +51,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
   const active = chats.find((c) => c.id === activeId) ?? (withUser ? undefined : chats[0]);
   const threadState = useThread(active?.id ?? null);
   const messages = threadState?.thread?.messages ?? [];
+  const newestId = messages.at(-1)?.id;
 
   // Opening a thread (a tap, or a deep link) reads it.
   useEffect(() => {
@@ -61,7 +62,23 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
   useEffect(() => {
     const thread = threadRef.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [active?.id, messages.length, mobileThread]);
+    // The newest message, not the count: loading earlier pages mustn't jump to the bottom.
+  }, [active?.id, newestId, mobileThread]);
+
+  async function showEarlier() {
+    const thread = threadRef.current;
+    if (!active || !thread) return;
+    const fromBottom = thread.scrollHeight - thread.scrollTop;
+    try {
+      await loadEarlier(active.id);
+      // Keep the reader where they were; the older messages appear above.
+      requestAnimationFrame(() => {
+        thread.scrollTop = thread.scrollHeight - fromBottom;
+      });
+    } catch (error) {
+      toast(errorMessage(error, "We couldn't load earlier messages. Try again."));
+    }
+  }
 
   if (status === "idle" || status === "loading" || opening) {
     return <div className="h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] animate-pulse rounded-lg bg-surface" aria-busy aria-label="Loading your chats" />;
@@ -127,7 +144,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                   selected ? "bg-tint-hi" : "hover:bg-tint"
                 }`}
               >
-                <Avatar seed={person.id} name={person.name} size={48} />
+                <Avatar seed={person.id} name={person.name} image={person.avatarUrl} size={48} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className={`truncate font-semibold ${selected ? "text-accent" : "text-fg"}`}>{person.name}</span>
@@ -160,7 +177,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 <ChevronLeft className="size-6" aria-hidden />
               </button>
               <Link href={`/profile/${other.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
-                <Avatar seed={other.id} name={other.name} size={40} />
+                <Avatar seed={other.id} name={other.name} image={other.avatarUrl} size={40} />
                 <span className="flex min-w-0 items-center gap-1.5 font-bold">
                   <span className="truncate">{other.name}</span>
                   {other.verified && <VerifiedBadge size={16} label="ID verified" />}
@@ -188,6 +205,13 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden />
                 Meet in a public place and check the item before you pay. Sokoni will never ask for a code or your card PIN in chat.
               </p>
+              {threadState?.hasEarlier && (
+                <div className="flex justify-center pb-2">
+                  <button type="button" onClick={showEarlier} disabled={threadState.loadingEarlier} className={buttonStyles("outline", "sm")}>
+                    {threadState.loadingEarlier ? "Loading…" : "Load earlier messages"}
+                  </button>
+                </div>
+              )}
               {threadState?.status === "ready" && messages.length === 0 && (
                 <p className="py-6 text-center text-sm text-subdued">Say hello — ask about condition, pickup, or delivery.</p>
               )}

@@ -67,3 +67,14 @@ test("sign up, post an ad, see it live, and sign out", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
 });
+
+test("a shop's product opens its own page, with ordering and the shop's trust", async ({ page }) => {
+  await page.goto("/s/kwame-sneaks");
+  const product = page.locator("main a[href^='/product/']").first();
+  const title = (await product.textContent())!.trim();
+  await product.click();
+  await expect(page).toHaveURL(/\/product\//);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Order on WhatsApp|Ask about restock/ }).first()).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Seller" })).toBeVisible();
+});

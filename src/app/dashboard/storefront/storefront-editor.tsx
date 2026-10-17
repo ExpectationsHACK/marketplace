@@ -378,7 +378,9 @@ function ProductRow({ product }: { product: Product }) {
     <li className="flex flex-wrap items-center gap-4 p-3 sm:px-4">
       <Cover seed={product.id} image={product.images[0]} title={product.title} category={product.category} className="size-12 shrink-0" decorative />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{product.title}</p>
+        <Link href={`/product/${product.id}`} className="block truncate font-semibold hover:underline">
+          {product.title}
+        </Link>
         <p className="truncate text-sm text-subdued">{product.category}</p>
       </div>
 

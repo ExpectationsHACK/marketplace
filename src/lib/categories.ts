@@ -19,7 +19,7 @@ export function isCategory(value: string): value is Category {
   return value in categoryMeta;
 }
 
-/** Suggestions for "What do you sell?" when opening a shop. */
+/** Fallback suggestions for "What do you sell?", used only when GET /categories/shops can't be reached. */
 export const SHOP_CATEGORIES = [
   "Fashion & Fabric",
   "Beauty & Wellness",

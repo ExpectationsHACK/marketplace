@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Link2 } from "lucide-react";
 import type { Storefront } from "@/lib/types";
 import { seedColor } from "@/lib/placeholder";
-import { SHOP_CATEGORIES } from "@/lib/categories";
 import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { ShopArt } from "@/components/ui/cover";
@@ -32,11 +31,14 @@ function slugify(value: string): string {
     .slice(0, 60);
 }
 
-export function OnboardingWizard({ existingShop }: { existingShop: Storefront | null }) {
+export function OnboardingWizard({ existingShop, categories }: { existingShop: Storefront | null; categories: string[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState(SHOP_CATEGORIES[0]);
+  const [picked, setPicked] = useState<string | null>(categories[0]);
+  const [customCategory, setCustomCategory] = useState("");
+  // null = "Something else", typed in.
+  const category = picked ?? customCategory.trim();
   const [city, setCity] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [bio, setBio] = useState("");
@@ -47,7 +49,7 @@ export function OnboardingWizard({ existingShop }: { existingShop: Storefront | 
 
   const slug = slugify(name) || "your-shop";
   const phoneOk = digits(whatsapp).length >= 9;
-  const stepValid = [name.trim().length > 1 && city.trim().length > 1, phoneOk, true][step];
+  const stepValid = [name.trim().length > 1 && city.trim().length > 1 && category.length > 1, phoneOk, true][step];
 
   async function next(event: React.FormEvent) {
     event.preventDefault();
@@ -158,18 +160,32 @@ export function OnboardingWizard({ existingShop }: { existingShop: Storefront | 
               <fieldset>
                 <legend className={labelStyles}>What do you sell?</legend>
                 <div className="flex flex-wrap gap-2">
-                  {SHOP_CATEGORIES.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-pressed={category === c}
-                      onClick={() => setCategory(c)}
-                      className={chipStyles(category === c)}
-                    >
+                  {categories.map((c) => (
+                    <button key={c} type="button" aria-pressed={picked === c} onClick={() => setPicked(c)} className={chipStyles(picked === c)}>
                       {c}
                     </button>
                   ))}
+                  <button type="button" aria-pressed={picked === null} onClick={() => setPicked(null)} className={chipStyles(picked === null)}>
+                    Something else
+                  </button>
                 </div>
+                {picked === null && (
+                  <div className="mt-3">
+                    <label htmlFor="shop-category" className="sr-only">
+                      What do you sell?
+                    </label>
+                    <input
+                      id="shop-category"
+                      autoFocus
+                      value={customCategory}
+                      maxLength={60}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      placeholder="e.g. Phone accessories"
+                      aria-invalid={(touched && customCategory.trim().length < 2) || undefined}
+                      className={`${inputStyles} ${fieldHeight}`}
+                    />
+                  </div>
+                )}
               </fieldset>
               <div>
                 <label htmlFor="shop-city" className={labelStyles}>
@@ -259,7 +275,7 @@ export function OnboardingWizard({ existingShop }: { existingShop: Storefront | 
           </div>
           <div className="p-5">
             <p className="text-sm text-subdued">
-              {category}
+              {category || "What you sell"}
               {city && ` · ${city}`}
             </p>
             <p className="mt-3 line-clamp-3 text-sm text-subdued">{bio || "Your bio appears here."}</p>

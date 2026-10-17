@@ -202,12 +202,20 @@ export function StorefrontView({
                   {shown.map((product) => (
                     <li
                       key={product.id}
-                      className="group grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-[4px] px-2 py-2 transition-colors hover:bg-tint sm:grid-cols-[minmax(0,1fr)_7rem_7rem] sm:px-4"
+                      className="group relative grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-[4px] px-2 py-2 transition-colors hover:bg-tint sm:grid-cols-[minmax(0,1fr)_7rem_7rem] sm:px-4"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <Cover seed={product.id} image={product.images[0]} title={product.title} category={product.category} className="size-10 shrink-0" />
                         <div className="min-w-0">
-                          <p className={`line-clamp-2 sm:truncate ${product.inStock ? "text-fg" : "text-subdued"}`}>{product.title}</p>
+                          <p className={`line-clamp-2 sm:truncate ${product.inStock ? "text-fg" : "text-subdued"}`}>
+                            {/* The whole row opens the product; the Order button sits above the link. */}
+                            <Link
+                              href={`/product/${product.id}`}
+                              className="after:absolute after:inset-0 after:rounded-[4px] hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-fg"
+                            >
+                              {product.title}
+                            </Link>
+                          </p>
                           <p className="truncate text-sm text-subdued">
                             <span className="tabular text-fg sm:hidden">{formatPrice(product.price, product.currency)} · </span>
                             {product.inStock ? product.description : "Out of stock"}
@@ -222,7 +230,7 @@ export function StorefrontView({
                           number={storefront.whatsappNumber}
                           variant="outline"
                           size="sm"
-                          className="justify-self-end"
+                          className="relative z-10 justify-self-end"
                           label={product.inStock ? "Order" : "Restock?"}
                           onClick={tap}
                           message={

@@ -100,7 +100,13 @@ export async function openConversation(withUserId: string, listingId?: string): 
 export interface ThreadState {
   status: "loading" | "ready" | "error";
   thread?: Conversation;
+  /** There are messages before the oldest one loaded (see loadEarlier). */
+  hasEarlier?: boolean;
+  loadingEarlier?: boolean;
 }
+
+/** GET /conversations/:id returns the latest 50; older pages come 50 at a time. */
+const PAGE = 50;
 
 const threads = new Map<string, ThreadState>();
 const threadListeners = new Set<() => void>();
@@ -120,14 +126,47 @@ export function refreshThread(id: string): Promise<void> {
   if (!current) setThread(id, { status: "loading" });
   const request = api<Conversation>(`/conversations/${encodeURIComponent(id)}`)
     .then((thread) => {
+      const before = threads.get(id);
+      const previous = before?.thread?.messages ?? [];
       // Keep messages still being sent; the server copy replaces them once they land.
-      const pending = threads.get(id)?.thread?.messages.filter((m) => m.id.startsWith("pending-")) ?? [];
-      setThread(id, { status: "ready", thread: { ...thread, messages: [...thread.messages, ...pending] } });
+      const pending = previous.filter((m) => m.id.startsWith("pending-"));
+      // Keep earlier pages already loaded: the refresh only brings the latest 50.
+      const firstAt = thread.messages[0]?.createdAt;
+      const older = firstAt ? previous.filter((m) => !m.id.startsWith("pending-") && m.createdAt < firstAt) : [];
+      setThread(id, {
+        status: "ready",
+        thread: { ...thread, messages: [...older, ...thread.messages, ...pending] },
+        hasEarlier: older.length > 0 ? before?.hasEarlier : thread.messages.length >= PAGE,
+      });
     })
     .catch(() => setThread(id, { ...(threads.get(id) ?? {}), status: threads.get(id)?.thread ? "ready" : "error" }))
     .finally(() => threadInflight.delete(id));
   threadInflight.set(id, request);
   return request;
+}
+
+/** Loads the page of messages before the oldest one shown. */
+export async function loadEarlier(id: string): Promise<void> {
+  const state = threads.get(id);
+  const oldest = state?.thread?.messages.find((m) => !m.id.startsWith("pending-"));
+  if (!state?.thread || !oldest || state.loadingEarlier || !state.hasEarlier) return;
+  setThread(id, { ...state, loadingEarlier: true });
+  try {
+    const page = await api<Message[]>(
+      `/conversations/${encodeURIComponent(id)}/messages?before=${encodeURIComponent(oldest.createdAt)}&limit=${PAGE}`,
+    );
+    const now = threads.get(id)!;
+    const known = new Set(now.thread!.messages.map((m) => m.id));
+    setThread(id, {
+      ...now,
+      loadingEarlier: false,
+      hasEarlier: page.length >= PAGE,
+      thread: { ...now.thread!, messages: [...page.filter((m) => !known.has(m.id)), ...now.thread!.messages] },
+    });
+  } catch (error) {
+    setThread(id, { ...threads.get(id)!, loadingEarlier: false });
+    throw error;
+  }
 }
 
 // Live news: the list always, a thread only if it's on screen (or cached, so reopening it is current).

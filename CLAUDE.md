@@ -43,8 +43,9 @@ src/
   app/                      routes (App Router)
     layout.tsx              the Spotify desktop shell, wrapped in SessionProvider (session loaded on the server)
     page.tsx + home-feed    home: server fetches listings/shops/categories; the client feed adds library shelves
-    listing/[id]  s/[slug]  profile/[id]  listings/[category]  search      public, server-rendered from the API
+    listing/[id]  product/[id]  s/[slug]  profile/[id]  listings/[category]  search   public, server-rendered from the API
     saved  library  messages  dashboard/*  post  onboarding  verify         signed in only (requireSession)
+    account/*               profile (name, email, photo), signed-in devices, blocked people
     signin                  phone → one-time code → (new accounts) name
     api/[...path]/route.ts  the browser's proxy to the API: adds the session token from the httpOnly cookie
     auth/session/route.ts   POST signs in (sets the cookie), DELETE signs out

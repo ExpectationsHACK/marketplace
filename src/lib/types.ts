@@ -91,6 +91,11 @@ export interface Product {
   createdAt: string;
 }
 
+/** GET /products/:id: a product with the shop that sells it. */
+export interface ProductDetail extends Product {
+  storefront: Storefront;
+}
+
 export interface Listing {
   id: string;
   sellerId: string;
@@ -140,6 +145,12 @@ export interface Message {
   warnings?: ScamSignal[];
   /** Set when the message is an offer on the chat's listing. */
   offer?: { amount: number; currency: string; status: OfferStatus };
+}
+
+/** Someone I blocked (GET /me/blocks). */
+export interface BlockedPerson {
+  user: SellerSummary;
+  at: string;
 }
 
 /** One signed-in device (GET /me/sessions). */

@@ -9,7 +9,7 @@ import {
   LayoutGrid,
   LayoutDashboard,
   LogOut,
-  MonitorSmartphone,
+  Settings,
   MessageCircle,
   Plus,
   Search,
@@ -189,7 +189,7 @@ export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
       label="Account"
       side={side}
       buttonClassName={iconButtonStyles("md", "bg-surface")}
-      trigger={<Avatar seed={me.id} name={me.name} size={32} />}
+      trigger={<Avatar seed={me.id} name={me.name} image={me.avatarUrl} size={32} />}
       items={[
         { label: "Profile", icon: User, href: `/profile/${me.id}` },
         { label: "Seller hub", icon: LayoutDashboard, href: "/dashboard" },
@@ -198,7 +198,7 @@ export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
           : [{ label: "Open a shop", icon: Store, href: "/onboarding" }]),
         { label: me.verified ? "Verification" : "Get verified", icon: BadgeCheck, href: "/verify", divider: true },
         ...(me.role !== "USER" ? [{ label: "Moderation", icon: ShieldCheck, href: "/admin" }] : []),
-        { label: "Signed-in devices", icon: MonitorSmartphone, href: "/account/devices", divider: true },
+        { label: "Account settings", icon: Settings, href: "/account/profile", divider: true },
         { label: "Sign out", icon: LogOut, onSelect: () => void signOut() },
       ]}
     />
