@@ -105,7 +105,7 @@ The reasoning is in `SYSTEM.md`, "Security".
    - Links built from user data are built from validated parts (see `toWaLink`: digits only, encoded message).
 7. **Photos.**
    - Shrink them with `uploadPhoto()` before upload; the canvas also strips GPS metadata.
-   - Records store the returned `/uploads/<uuid>.jpg` path.
+   - Records store the returned `/uploads/<uuid>.webp` path. The API re-encodes every photo (upright, metadata stripped, 1600px WebP plus a 480px thumbnail).
    - ID documents go only through `uploadVerificationFile()` to private storage: never `POST /uploads`, never a URL in the page.
 8. **Privacy in the UI.** `phone` and `whatsappNumber` are optional by design: the API omits a buyer's number. Render WhatsApp actions only when a number is present.
 9. **Security headers live in `next.config.ts`.** Keep `X-Frame-Options`, CSP `frame-ancestors`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` on every page.
@@ -147,7 +147,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 ## Roadmap hooks (not built yet)
 
 - **A live SMS account.** The API texts codes through Africa's Talking or Twilio once configured; a development API shows the code on screen.
-- **Postgres** instead of SQLite, and **object storage** for photos (local disk today).
+- **Postgres** instead of SQLite. (Object storage is built: the API stores uploads on disk or in any S3-compatible bucket, set by `STORAGE_DRIVER`.)
 - **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
 - **Plan billing.**
 

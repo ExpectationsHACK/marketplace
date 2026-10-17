@@ -283,6 +283,8 @@ export interface OtpSent {
 
 export interface Upload {
   path: string;
+  /** The 480px version beside it (`<id>-480.webp`). Derived, so records store only `path`. */
+  thumbnailPath: string;
   mimeType: string;
   size: number;
 }
