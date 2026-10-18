@@ -68,4 +68,28 @@ describe("/auth/session", () => {
     expect(cookies).toMatch(/sokoni_session=;/);
     expect(cookies).toMatch(/sokoni_refresh=;/);
   });
+
+  it("signs out everywhere even when the access token has expired, by refreshing first", async () => {
+    const fresh = token();
+    upstream
+      .mockResolvedValueOnce(Response.json({ accessToken: fresh, refreshToken: "next", expiresIn: 900 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const res = await DELETE(
+      new NextRequest("http://sokoni.test/auth/session?everywhere=1", { method: "DELETE", headers: { host: "sokoni.test", cookie: "sokoni_refresh=old" } }),
+    );
+    expect(res.status).toBe(204);
+    expect(String(upstream.mock.calls[0][0])).toMatch(/\/api\/auth\/refresh$/);
+    expect(String(upstream.mock.calls[1][0])).toMatch(/\/api\/auth\/logout-all$/);
+    expect(new Headers(upstream.mock.calls[1][1]?.headers).get("authorization")).toBe(`Bearer ${fresh}`);
+  });
+
+  it("ends this browser's previous session when someone signs in again", async () => {
+    upstream
+      .mockResolvedValueOnce(Response.json({ accessToken: token(), refreshToken: "r".repeat(43), isNewUser: false, user: { id: "u1" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const res = await POST(signIn({ cookie: "sokoni_refresh=previous-session" }));
+    expect(res.status).toBe(200);
+    expect(String(upstream.mock.calls[1][0])).toMatch(/\/api\/auth\/logout$/);
+    expect(JSON.parse(String(upstream.mock.calls[1][1]?.body))).toEqual({ refreshToken: "previous-session" });
+  });
 });

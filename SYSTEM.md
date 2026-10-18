@@ -72,6 +72,7 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 **Still to do:**
 
 - A nonce-based `script-src` CSP. Inline scripts make it a project of its own.
+- **A known development-only advisory:** `braces` (pulled in by `eslint-config-next`) has a high-severity denial-of-service advisory with no fixed release yet (every version through 3.0.3 is affected). It only runs inside ESLint on our own config, never in the app or in production installs (`npm audit --omit=dev` is clean). Recheck when a fix ships; don't take npm's suggested `--force` fix, which downgrades `eslint-config-next` to 14.
 - **A deployment requirement:** run behind a proxy that appends `X-Forwarded-For`. Exposed directly, a client could set its own and dodge per-IP limits; the API's per-number limits on sign-in codes still hold.
 
 ## Configuration

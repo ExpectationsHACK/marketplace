@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, X } from "lucide-react";
 import { uploadPhoto } from "@/lib/image";
 import { goToSignIn, isUnauthorized } from "@/lib/api/client";
@@ -31,6 +31,11 @@ export function PhotoPicker({
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const room = MAX_PHOTOS - photos.length - uploading;
+  // The list as it is now: someone may remove or reorder photos while others are still uploading.
+  const latest = useRef(photos);
+  useEffect(() => {
+    latest.current = photos;
+  }, [photos]);
 
   async function add(files: File[]) {
     const take = files.slice(0, Math.max(0, room));
@@ -38,14 +43,13 @@ export function PhotoPicker({
     setError(null);
     setUploading((n) => n + take.length);
     onBusyChange?.(true);
-    // Accumulate locally so photos land in the order they were picked.
-    let next = photos;
     let failed = 0;
     for (const file of take) {
       try {
         const path = await uploadPhoto(file);
-        next = [...next, path];
-        onChange(next);
+        // Appended to the current list, so photos land in the order they were picked and edits made meanwhile stick.
+        latest.current = [...latest.current, path];
+        onChange(latest.current);
       } catch (err) {
         if (isUnauthorized(err)) return goToSignIn();
         failed++;

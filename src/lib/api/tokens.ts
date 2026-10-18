@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextResponse } from "next/server";
-import { SESSION_COOKIE } from "./config";
+import { API_URL, SESSION_COOKIE } from "./config";
 
 // The two session cookies, both httpOnly and invisible to page scripts:
 // the short-lived access token the API checks on every call, and the refresh
@@ -34,6 +34,50 @@ export function setSessionCookies(response: NextResponse, tokens: { accessToken:
 export function clearSessionCookies(response: NextResponse) {
   response.cookies.delete(SESSION_COOKIE);
   response.cookies.delete(REFRESH_COOKIE);
+}
+
+/** Refresh this long before expiry, so a token never dies mid-request. */
+export const EARLY_SECONDS = 60;
+
+/** True when the access token is missing, unreadable, or about to run out. */
+export function needsRefresh(access: string | undefined): boolean {
+  const left = access ? secondsLeft(access) : null;
+  return left === null || left <= EARLY_SECONDS;
+}
+
+export type RefreshResult =
+  | { kind: "ok"; tokens: { accessToken: string; refreshToken?: string } }
+  /** The API refused the refresh token: signed out elsewhere, expired, or copied. */
+  | { kind: "refused" }
+  /** The API couldn't be reached or failed: change nothing, so a blip never signs anyone out. */
+  | { kind: "unavailable" };
+
+/** Trades a refresh token for a new pair (POST /auth/refresh). */
+export async function refreshSession(refreshToken: string): Promise<RefreshResult> {
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${API_URL}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ refreshToken }),
+      cache: "no-store",
+    });
+  } catch {
+    return { kind: "unavailable" };
+  }
+  if (upstream.status === 401 || upstream.status === 400) return { kind: "refused" };
+  if (!upstream.ok) return { kind: "unavailable" };
+  return { kind: "ok", tokens: (await upstream.json()) as { accessToken: string; refreshToken?: string } };
+}
+
+/** Ends a session at the API (POST /auth/logout). Best effort: a failure still lets the cookies go. */
+export async function endSession(refreshToken: string): Promise<void> {
+  await fetch(`${API_URL}/api/auth/logout`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+    cache: "no-store",
+  }).catch(() => {});
 }
 
 /** "Chrome on Android", for the signed-in devices list. Rough on purpose. */

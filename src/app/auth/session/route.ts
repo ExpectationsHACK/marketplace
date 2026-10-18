@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { API_URL, SESSION_COOKIE, clientIp, fromThisSite } from "@/lib/api/config";
-import { REFRESH_COOKIE, clearSessionCookies, deviceLabel, setSessionCookies } from "@/lib/api/tokens";
+import { REFRESH_COOKIE, clearSessionCookies, deviceLabel, endSession, needsRefresh, refreshSession, setSessionCookies } from "@/lib/api/tokens";
 
 // Sign in: trade a phone + one-time code for the API's tokens, and keep them
 // in httpOnly cookies. The browser only ever sees the user.
@@ -27,6 +27,10 @@ export async function POST(request: NextRequest) {
   const body = await upstream.json().catch(() => ({}));
   if (!upstream.ok) return NextResponse.json(body, { status: upstream.status });
 
+  // Signing in again on this browser replaces its session: end the old one, so it doesn't linger in "signed-in devices".
+  const previous = request.cookies.get(REFRESH_COOKIE)?.value;
+  if (previous) await endSession(previous);
+
   const { accessToken, refreshToken, user, isNewUser } = body as { accessToken: string; refreshToken?: string; user: unknown; isNewUser: boolean };
   const response = NextResponse.json({ user, isNewUser });
   setSessionCookies(response, { accessToken, refreshToken });
@@ -40,8 +44,13 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ statusCode: 403, message: "Cross-site request refused" }, { status: 403 });
   }
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
-  const accessToken = request.cookies.get(SESSION_COOKIE)?.value;
   if (request.nextUrl.searchParams.get("everywhere") === "1") {
+    // This route isn't covered by proxy.ts, so an access token left idle past its 15 minutes is renewed here first.
+    let accessToken = request.cookies.get(SESSION_COOKIE)?.value;
+    if (needsRefresh(accessToken) && refreshToken) {
+      const refreshed = await refreshSession(refreshToken);
+      if (refreshed.kind === "ok") accessToken = refreshed.tokens.accessToken;
+    }
     const res = accessToken
       ? await fetch(`${API_URL}/api/auth/logout-all`, { method: "POST", headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" }).catch(() => null)
       : null;
@@ -50,14 +59,8 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ statusCode: 502, message: "We couldn't sign out your other devices. Try again." }, { status: res?.status === 401 ? 401 : 502 });
     }
   } else if (refreshToken) {
-    await fetch(`${API_URL}/api/auth/logout`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-      cache: "no-store",
-    }).catch(() => {
-      // The API is down: the cookies still go, and the session lapses on its own.
-    });
+    // If the API is down, the cookies still go, and the session lapses on its own.
+    await endSession(refreshToken);
   }
   const response = new NextResponse(null, { status: 204 });
   clearSessionCookies(response);
