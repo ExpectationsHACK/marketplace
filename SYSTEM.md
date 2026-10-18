@@ -1,14 +1,15 @@
 # Sokoni — system overview (from the web app's side)
 
-Sokoni is two applications: this Next.js web app and the NestJS API in `../Monorepo Backend`. The API repo has its own `SYSTEM.md`, written from its side: modules, data model, configuration and production checklist. Read both for the whole picture.
+Sokoni is two applications: this Next.js web app and the NestJS API in `../Monorepo Backend`. The API repo has its own `SYSTEM.md`, written from its side: modules, data model, configuration and production checklist. Read both for the whole picture; `PROJECT.md` has what's built, the decisions and the open items.
 
 ```
  Browser ──HTTPS──▶ Web app (this repo, Next.js 16.4) ──HTTP, private network──▶ API (NestJS) ──▶ DB, files
                       │
                       ├─ pages ............ Server Components; fetch from the API per request (lib/api/server.ts)
                       ├─ /api/* ........... proxy for the browser; adds Bearer from the cookie (app/api/[...path])
-                      ├─ /auth/session .... sign in (sets the httpOnly cookie) / sign out (clears them, ends the session)
-                      └─ /uploads/* ....... public photos, fetched from the API (app/uploads/[...path])
+                      ├─ /auth/session .... sign in (sets the httpOnly cookies) / sign out (clears them, ends the session)
+                      ├─ proxy.ts ......... runs first on every request; refreshes the session before it expires
+                      └─ /uploads/* ....... public photos and thumbnails, fetched from the API (app/uploads/[...path])
 ```
 
 **The browser only ever talks to this app.** That one rule gives the system its shape:
@@ -35,7 +36,10 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Save, follow, recently viewed | Optimistic in `lib/session.tsx`, then `PUT`/`DELETE`/`POST` via `/api`; rolled back with a toast on failure |
 | Post a listing or product, edit a shop, mark sold, renew | `api()` from `lib/api/client.ts`, then `router.refresh()` to re-render server data |
 | Send a message | Shown at once as "Sending…", confirmed by the API, then the chat list refreshes |
-| Upload photos | Up to 8 per listing or product (`PhotoPicker`). Each is shrunk in the browser (1080px JPEG, which also drops GPS metadata) and sent to `POST /api/uploads`; the returned `/uploads/<uuid>.jpg` paths go in `images`, first one the cover. Listing pages show them in `PhotoStrip` and the full-screen `PhotoViewer` |
+| Upload photos | Up to 8 per listing or product (`PhotoPicker`); a shop logo, cover or profile photo one at a time. Each is shrunk in the browser (1080px JPEG, which also drops GPS metadata) and sent to `POST /api/uploads`. The API re-encodes it (1600px WebP plus a 480px thumbnail, all metadata stripped) and returns `/uploads/<uuid>.webp`, which goes in `images` (first one the cover). Cards load the thumbnail through `srcset`; listing and product pages show photos in `PhotoStrip` and the full-screen `PhotoViewer` |
+| Edit a listing, your profile, a shop | Forms send only the fields that changed (`PATCH`), then `router.refresh()` |
+| Offers, blocks, chat history | `lib/chat-store.ts`: offers and answers refetch the thread; "Load earlier messages" pages back 50 at a time and live refreshes keep the older pages |
+| Shop stats | The shop page records a view on load and a tap on its WhatsApp buttons (`lib/shop-stats.ts`, fire-and-forget); the owner reads them in the seller hub |
 | Verify identity | ID and selfie go straight to `POST /api/me/verification/id-document` and `/selfie` (private storage, no URL), then `/submit` |
 
 ## Sessions
@@ -58,9 +62,10 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Token theft by scripts | httpOnly cookie; the token is never in a response body or JS |
 | CSRF | `SameSite=Lax`, plus an Origin check on every write through `/api` and `/auth/session` (`fromThisSite`: other sites and the opaque `null` origin get 403) |
 | Open redirects after sign-in | `safeNext()` parses `next` like a browser would and keeps only same-site paths (tabs and newlines can't smuggle in `//evil.example`) |
-| Clickjacking, sniffing, referrer leaks | `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (no camera/mic/location APIs), HSTS in production; `X-Powered-By` off |
+| Clickjacking, sniffing, referrer leaks | `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (no camera or microphone APIs; location only for this site's own "Near me", only when someone taps it, rounded to about a kilometre before it leaves the browser), HSTS in production; `X-Powered-By` off |
 | Proxy abuse | Fixed upstream host; refuses `.`/`..`/slash-smuggling segments, the API docs, and the token route; forwards only `accept`, `content-type` and `accept-language` |
-| Uploaded files | `/uploads/*` serves only `<uuid>.<jpg|png|webp>` names, with `nosniff` and `CSP: default-src 'none'; sandbox` |
+| Uploaded files | `/uploads/*` serves only `<uuid>.<jpg|png|webp>` names (and `<uuid>-480.webp` thumbnails), with `nosniff` and `CSP: default-src 'none'; sandbox` |
+| Personal data in error reports | Sentry loads only with a DSN; reports drop cookies, headers, bodies and query strings, and mask phone numbers (`lib/sentry.ts`) |
 | XSS | React escaping everywhere; no `dangerouslySetInnerHTML` except two static inline scripts in the layout; WhatsApp links built from digits only |
 | Rate limits | The client's IP is forwarded (`X-Forwarded-For`, last hop) so the API limits each visitor |
 
@@ -78,8 +83,8 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 
 ## Tests and checks
 
-- `npm test` runs Vitest on the security-critical code: the proxy, the session route, the uploads route, `safeNext`, `fromThisSite`, `clientIp` and error mapping.
+- `npm test` runs Vitest on the security-critical code: `proxy.ts` (session refresh), the `/api` proxy, the session route, the uploads route, `safeNext`, `fromThisSite`, `clientIp`, error mapping and report scrubbing, plus the CSV import parser.
 - `npx tsc --noEmit`, `npm run lint` and `npm run build` must stay green.
-- `npm run test:e2e` runs Playwright browser tests (`e2e/`): browse and open a listing, a 375px phone check, and sign up → post an ad → see it live → sign out. Locally they reuse your running dev server and API, in the installed Edge; each run signs up a fresh test number and takes its listing down again.
+- `npm run test:e2e` runs Playwright browser tests (`e2e/`): browse and open a listing, a 375px phone check, sign up → post an ad → see it live → sign out, and open a shop's product page. Locally they reuse your running dev server and API, in the installed Edge (with longer waits, since the dev server compiles pages on first visit); each run signs up a fresh test number and takes its listing down again.
 - **CI** (`.github/workflows/ci.yml`) runs the checks above on every push and PR, then the browser tests against a freshly seeded API checked out from `ExpectationsHACK/marketplace-backend` (add a `BACKEND_REPO_TOKEN` secret if that repository is private). **Dependabot** opens weekly, grouped update PRs.
 - UI changes are verified in the browser against a running API (see `CLAUDE.md`, "Verifying UI changes").

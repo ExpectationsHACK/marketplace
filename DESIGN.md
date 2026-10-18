@@ -294,7 +294,7 @@ Full pills with bold labels, a 1.04 scale on hover, a snap back on press, and no
 
 ### Cards / Containers
 - **Listing card:** transparent at rest, 6px radius, 12px padding, lifting to white/7% on hover over 200ms. A 4:3 cover with a black/70% blurred status pill top-left (Featured, Sold) and a 36px bookmark circle top-right that is always visible. The bookmark is black/60% blurred at rest and turns green and filled once the item is saved. Below the cover: bold tabular price, then the title (two-line clamp), then a map pin and city, then the seller's 14px trust ring, name and verified rosette. The whole card is one stretched link.
-- **Shop card:** the same frame. A 4:3 shopfront band runs a diagonal gradient from the shop's seeded color to 55% of it mixed with black. On the band sit a "Shop" pill badge with a store glyph (top-left) and a 56px square monogram logo tile (bottom-left, 8px radius, white/25% ring). Below: semibold name with rosette, "Category · City", and an outline Follow pill.
+- **Shop card:** the same frame. A 4:3 shopfront band runs a diagonal gradient from the shop's seeded color to 55% of it mixed with black. On the band sit a "Shop" pill badge with a store glyph (top-left) and a 56px square logo tile (bottom-left, 8px radius, white/25% ring): the uploaded logo, or the monogram. An uploaded cover fills the band behind them. Below: semibold name with rosette, "Category · City", and an outline Follow pill.
 - **Category tile:** 64px tall, white/7%, 6px radius, with a 64px seeded cover flush left, a bold label and a tabular listing count. It brightens to 10% on hover and repaints the home wash.
 - **Panels:** #1f1f1f, 8px radius, 20–24px padding, no border or shadow; dividers in line gray. "Buying safely" is a panel of four tips, each with a 40px white/10% icon circle, a bold title and a subdued line.
 
@@ -334,7 +334,7 @@ A cover shows the real photo (`images[0]`) when there is one, laid over the seed
 - A soft white radial light in the top-left and a black fade in the bottom-right.
 - A large lucide glyph (chosen by title keywords, then category) at 76% size, 1.35 stroke and white/90%, tilted -14° into the corner.
 
-Shops and people get extra-bold monogram initials on their seeded color, on a rounded square for shops and a circle for people.
+Shops and people show their uploaded logo or profile photo when they have one. Otherwise they get extra-bold monogram initials on their seeded color, on a rounded square for shops and a circle for people.
 
 ### Sign-in
 A `WizardFrame` flow: "What's your phone number?", then "Enter the code we sent", then "What should buyers call you?" (new accounts only, step 3 of 3).
@@ -369,6 +369,66 @@ One pattern, used for "Report this listing": a native `<dialog>` on a #1f1f1f su
 Where someone hands over something sensitive, say where it goes, right there:
 - Document and selfie steps show a 16px lock with "Stored privately. Only Sokoni's verification team can open it."
 - The report dialog says reports are private.
+
+### Product Page
+A shop's product, in the same entity grammar as a listing:
+- The header takes `seedColor(productId)`. The cover art is the product's first photo, or the procedural cover.
+- Meta line: the shop's 24px logo tile, its name and rosette · the owner's trust ring and label · category · "In stock" or "Out of stock" · price.
+- Actions: the white WhatsApp pill ("Order on WhatsApp", or "Ask about restock" when out of stock), an outline "Message the shop", and share. The shop's own owner sees "Manage in your shop" instead.
+- Body: photos, "About this product", a spec list (price, availability, category, shop city), "See the whole shop", and the Sold by card.
+- Below: "More from [shop]" as a shelf of product cards (the listing-card frame: 4:3 cover, price first, one stretched link).
+- In a shop's catalog, each row is a stretched link to its product page; the row's Order pill sits above the link (`relative z-10`).
+
+### Photos
+- **Picker** (posting and editing): square tiles in a 3-column grid (4 from the md container), up to 8.
+  - The first tile carries a black/70 "Cover" pill bottom-left.
+  - Two 32px black/70 circle buttons sit top-right: an arrow ("Make cover" or "Move earlier") and remove.
+  - Uploads show as pulsing tiles reading "Uploading…".
+  - The add tile is an inset-hairline square with an image-plus glyph, "Add photos" or "Add more".
+- **Strip:** a "Photos N" headline over a horizontal snap row of 4:3 thumbs (192px, 240px from the 3xl container). Shown when there's more than one photo.
+- **Viewer:** a full-screen native `<dialog>` on black/95.
+  - The photo is centered with `object-contain`, under a tabular "2 / 3" counter.
+  - 48px black/60 circle buttons step back and forth; arrow keys do too, and Escape or the close button leaves.
+  - The entity cover opens it at photo 1 (zoom-in cursor).
+
+### Chat Extras
+- **Offer card:** in the thread, in place of a bubble, aligned like one. A `surface-hi` 8px-radius card, 256px wide (224px in the panel).
+  - A hand-and-coins glyph with "Offer" or "Your offer", then the amount in bold tabular 1.5rem.
+  - The amount is struck through once declined or withdrawn.
+  - A pending offer from the other person shows a green "Accept" and an outline "Decline"; your own shows "Waiting for a reply" and an outline "Withdraw".
+  - An answered offer shows its status word.
+- **Quick replies:** a row of unselected chips above the composer. Buyers see "Is this still available?" and similar; sellers see "Yes, it's still available." and similar.
+  - Tapping a chip fills the reply box, so the text can be edited before sending.
+  - The first chip is "Make an offer" ("Offer a price" for the seller), which turns the row into an inline amount field (currency prefix, tabular digits) with a green "Send offer".
+- **Scam caution:** under the other person's bubble, a white/7% note with a warning-amber shield, "Careful:" in bold and one plain sentence. It never hides the message.
+- **Blocked:** the composer is replaced by one centered subdued line saying why you can't reply.
+- **Earlier messages:** a small outline "Load earlier messages" pill centered at the top of the thread. It keeps your place, and disappears once the start of the chat is reached.
+
+### Near Me
+- An unselected chip with a locate glyph sits among the city chips. Tapping it asks the browser for a position once; the chip reads "Locating…" meanwhile.
+- When on, the chip is white with a small × to clear it, the city chips step back to "All cities", and the sort menu gains "Nearest first".
+- Cards add the distance to their city line: "Lagos · 3 km away", or "under 1 km".
+- A refused or failed location shows a toast that suggests picking a city instead.
+
+### Alerts
+- **Bell:** an icon button in the top bar (and the mobile header) with a green tabular count badge, top-right, for unread notifications.
+- **Save search:** an outline small pill with a bell-plus glyph on search results and category pages. It reads "Saved" once saved, and is hidden while "Near me" is on (saved searches match on category and city, not a position).
+
+### Shops: Logo, Cover and Stats
+- **Logo tile** (`ShopLogo`): the uploaded logo or, without one, the monogram on the shop's seeded color. Square, 6px radius under 48px and 8px from 48px. Used in shop cards, the rail, the seller card and the editor.
+- **Cover:** when uploaded, it fills the shop card's 4:3 band (logo tile on top) and the storefront banner (under a black/70 bottom fade). Without one, the band keeps its gradient and the banner its catalog texture.
+- **Stats panel** (seller hub, shop editor): a `surface` panel titled "Last 30 days".
+  - Three large tabular numbers: shop views, WhatsApp taps, followers.
+  - One line: "N% of visitors tapped through to WhatsApp".
+  - A row of daily bars (a `tint-hi` track with a fg/70 fill), with the first date and "Today" under it.
+- **CSV import:** a `surface` panel. A ghost "Template" link and an outline "Choose CSV" pill lead to a ready/to-fix count, rows to fix listed by spreadsheet line, the ready rows with prices, and a green "Add N products".
+
+### Account and Staff Areas
+- **Account** (`/account/*`): the page title "Account" in 900 weight, then chip tabs (Profile, Signed-in devices, Blocked people), in a 3xl-wide column.
+  - Lists are `surface` panels with line dividers: a device glyph or avatar, a bold name, a subdued "last used" or "Blocked" line, and an outline action pill.
+  - "This device" is a white/7% tag.
+- **Moderation** (`/admin/*`): the same pattern, titled "Moderation", with tabs for Verifications, Reports, Taken down, Audit log and (admins only) SMS.
+- **Destructive actions confirm in place, not in a dialog.** Delete becomes "Delete for good?" with an outline "Delete" in negative pink and a ghost "Keep". "Sign out everywhere" becomes a green "Yes, sign out everywhere" and a ghost "Cancel".
 
 ## Do's and Don'ts
 

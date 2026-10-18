@@ -26,7 +26,7 @@ Sokoni's mechanism a competitor can't casually copy: one seller identity carries
 
 ## Operating Context
 
-- Sellers manage their storefront and listings from a seller dashboard (storefront editor, catalog, classifieds, orders, messages).
+- Sellers manage their storefront and listings from a seller dashboard (storefront editor, catalog, stats, classifieds, messages).
 - Buyers discover sellers via a mixed home feed, category browse, or search across both listings and storefronts.
 - Deals close in conversation: a WhatsApp chat (deep link) or Sokoni's in-app messages. **Escrow was removed on 2026-10-05 at the user's request**; Sokoni takes no payments.
 - New sellers onboard a storefront through a short wizard (business info → WhatsApp number → bio/branding) with no coding and no WhatsApp Business API setup.
@@ -34,12 +34,19 @@ Sokoni's mechanism a competitor can't casually copy: one seller identity carries
 
 ## Capabilities and Constraints
 
-- Confirmed functionality: classifieds CRUD across 6 categories, storefront + product catalog CRUD, WhatsApp deep-link checkout, reviews, trust score + verification badge, in-app messaging, search across listings and storefronts.
-- Added in the 2026-10-04 redesign (all client-side, same swappable store contract): **Your Library** (save listings, follow shops, recently viewed, a "Saved" collection page, collapsible library sidebar); listing lifecycle in the seller hub (mark sold, renew, take down, relist); product price and stock editing; working in-app messaging with deep links from listings and orders; category sort (newest, price, most trusted seller) plus city and verified-seller filters; word-based search across listings, shops and sellers with a top result; currency choice when posting (NGN, GHS, KES, UGX); a "Needs your attention" task list in the seller hub; share/copy-link and report actions.
-- Current technical state: frontend-only (Next.js 16 / React 19 / Tailwind v4), backed by a typed mock-data layer shaped to match a planned Prisma schema (User, Storefront, Product, Listing, Transaction, Review, Conversation/Message). No live database or auth connected yet — Prisma/Supabase are pending the user's own authorization outside this session.
-- **Merchant flow is now real, not a mockup** (2026-09-08): onboarding actually creates a storefront, the dashboard editor actually saves edits, `/post` actually creates listings/products — all persisted client-side via `src/lib/seller-store.ts` (localStorage, `useSyncExternalStore`), designed so its async CRUD functions can be swapped for real `fetch()` calls against a real backend later without touching calling components. Public pages (`/s/[slug]`, `/listing/[id]`) resolve against this local overlay so a seller's own edits/additions show on their live page, with the seed data as a zero-flash fallback before hydration. Custom domains are designed for (a `customDomain`/`domainStatus` field, dashboard UI) but intentionally capped at `PENDING` — real DNS/SSL verification needs the backend the user said they'd scaffold a folder for later. Known limitation: locally-created content only exists in the browser that created it (no server, nothing shared across devices/users). Since the 2026-10-04 redesign it does surface everywhere in that browser: home shelves, category pages, search, Your Library, and the seller hub.
-- WhatsApp integration is `wa.me` deep-linking only, not the paid WhatsApp Business API — this is a deliberate cost/scalability decision, not a gap.
-- No specific device/bandwidth constraint confirmed — designed as a standard modern web app assuming decent connectivity, not optimized for low-end/offline conditions.
+- **Built and live against the real API** (`../Monorepo Backend`, NestJS + Prisma) since 2026-10-12. `PROJECT.md` has the full list.
+  - Classifieds across 6 categories, with photos, editing and "near me".
+  - Shops with catalogs, logos and covers, CSV import and stats.
+  - WhatsApp ordering via `wa.me`, and in-app chat (live, with offers).
+  - Computed trust scores, ID verification, reviews after a real chat, reporting and a moderation console.
+  - Saved items, follows, saved searches and price-drop alerts.
+  - Phone sign-in with refresh tokens and per-device sign-out.
+- **The earlier client-side store is gone.** The localStorage overlay (`seller-store.ts`, 2026-09-08) was replaced by the API; data is shared across devices and people.
+- **Database:** SQLite in development; Postgres is the next step (waiting on a decision, see `PROJECT.md`).
+- **Custom domains** are designed for (a `customDomain`/`domainStatus` field, dashboard UI) but capped at `PENDING`: real DNS/SSL verification isn't built.
+- **Plans** are shown but not billed; no prices or limits have been decided.
+- **WhatsApp integration is `wa.me` deep-linking only,** not the paid WhatsApp Business API. This is a deliberate cost and adoption decision, not a gap.
+- **No specific device or bandwidth constraint has been confirmed.** Photos are shrunk before upload and re-encoded small (with thumbnails for cards), but the app isn't designed for offline use.
 
 ## Brand Commitments
 
@@ -59,4 +66,4 @@ The visual system is a committed **Spotify web-player** interpretation (user-cho
 2. Trust is the differentiator, not a feature — verification and trust score should be visually present wherever a buyer is deciding whether to act (listing cards, storefronts, listing pages), not buried in a profile page.
 3. WhatsApp is the checkout, not an afterthought — every purchasable surface (listing, product) offers a direct WhatsApp path, with in-app chat beside it.
 4. Low-friction seller onboarding — no seller-facing step should require code, an API key, or a WhatsApp Business API application.
-5. Mock data today, real backend tomorrow — until Prisma/Supabase are authorized, all data work should stay isolated behind the typed mock-data layer so real integration is additive, not a rewrite.
+5. Data lives behind the API — the web app reads and writes only through the Sokoni API (`lib/api`), and every new capability belongs in the API first, so the web app stays a client and other clients can follow.

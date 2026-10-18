@@ -4,6 +4,7 @@
 
 Sokoni is a marketplace for African sellers that unifies **one-off classifieds** and an **always-on WhatsApp storefront** under one seller identity, with a **trust score and ID verification** attached to the person. Buyers deal with sellers on WhatsApp or in-app chat; there is no escrow or in-app payment. Read:
 
+- `PROJECT.md` for the state of the whole project: what's built, decisions, open items (identical in both repos);
 - `PRODUCT.md` for product truth (users, positioning, principles);
 - `DESIGN.md` for every visual decision;
 - `SYSTEM.md` for how the web app, the API and the browser fit together, including the security model.
@@ -19,7 +20,7 @@ cp .env.example .env.local   # once: SOKONI_API_URL (defaults to http://localhos
 npm run dev      # Next dev server (Turbopack). In the Claude desktop app use the "sokoni-dev" preview config in .claude/launch.json
 npm run build    # Production build; must stay green. Every page renders per request, so the build never calls the API
 npm run lint     # ESLint (flat config)
-npm test         # Vitest: proxy, session and uploads routes, safeNext, same-site and IP helpers
+npm test         # Vitest: proxy.ts, the /api proxy, session and uploads routes, safeNext, same-site and IP helpers, CSV import, error scrubbing
 npm run test:e2e # Playwright browser tests (e2e/) against the running dev server and API, in Edge locally
 npx tsc --noEmit # Typecheck (run `npx next typegen` first on a fresh clone, for PageProps/RouteContext)
 ```
@@ -40,36 +41,51 @@ To sign in during development, go to `/signin` and use a seeded number, for exam
 
 ```
 src/
+  proxy.ts                  keeps sessions alive: refreshes the access token before it expires (Next 16's middleware)
+  instrumentation.ts        server error tracking (Sentry, only with SENTRY_DSN); instrumentation-client.ts for the browser
   app/                      routes (App Router)
     layout.tsx              the Spotify desktop shell, wrapped in SessionProvider (session loaded on the server)
     page.tsx + home-feed    home: server fetches listings/shops/categories; the client feed adds library shelves
     listing/[id]  product/[id]  s/[slug]  profile/[id]  listings/[category]  search   public, server-rendered from the API
-    saved  library  messages  dashboard/*  post  onboarding  verify         signed in only (requireSession)
+    saved  library  messages  notifications  post  onboarding  verify   signed in only (requireSession)
+    dashboard/*             seller hub: overview, listings (+ [id] editor), storefront (editor, stats, CSV import,
+                            WhatsApp number), messages
     account/*               profile (name, email, photo), signed-in devices, blocked people
+    admin/*                 staff: verifications, reports, taken down, audit log, SMS usage (admins only)
     signin                  phone → one-time code → (new accounts) name
     api/[...path]/route.ts  the browser's proxy to the API: adds the session token from the httpOnly cookie
-    auth/session/route.ts   POST signs in (sets the cookie), DELETE signs out
-    uploads/[...path]       serves uploaded photos from the API under this origin
+    auth/session/route.ts   POST signs in (sets the cookies), DELETE signs out (?everywhere=1: every device)
+    uploads/[...path]       serves uploaded photos (and their -480 thumbnails) from the API under this origin
     error.tsx               a page couldn't load its data (usually: the API is down)
   components/
     shell/                  top-bar (+ AccountMenu), history-buttons, library-sidebar (+ useLibraryRows), chat-bar,
-                            chat-panel, mobile-nav, logo
-    ui/                     button (class builders), cover (Cover/Avatar/ShopArt/SavedArt), menu, toaster,
+                            chat-panel, mobile-nav, live-updates (opens the live connection), logo
+    ui/                     button (class builders), cover (Cover/Avatar/ShopArt/ShopLogo/SavedArt), menu, toaster,
                             trust-ring, verified-badge
     entity.tsx              EntityPage: color-matched header + sticky bar + action bar (album/artist/profile grammar)
-    listing-view  storefront-view  messages-inbox  report-dialog  library-actions  shelf  listing-card  shop-card ...
+    listing-view  product-view  storefront-view   entity pages for a listing, a product and a shop
+    listing-card  product-card  shop-card  browse-tile  shelf      cards and shelves
+    photo-picker  photo-gallery                   up to 8 photos when posting; strip + full-screen viewer
+    messages-inbox  chat-offers  chat-safety      the inbox; offers and quick replies; scam cautions and blocking
+    near-me  alerts  review-form  report-dialog  library-actions  whatsapp-button  wizard-frame  ...
   lib/
     types.ts                the API's response shapes (see Monorepo Backend/API.md)
     api/server.ts           api(), apiOrNull(), getSession(), requireSession() for Server Components
     api/client.ts           api(), uploadFile(), goToSignIn(), useApiData() for the browser (via /api)
     api/config.ts           SOKONI_API_URL, the session cookie name, client-IP forwarding (server only)
+    api/tokens.ts           the session and refresh cookies, token expiry, device labels (server only)
     api/errors.ts           ApiError + errorMessage() (people-facing text for any thrown error)
     session.tsx             SessionProvider: me, myShop, library; useSession/useLibrary/useLibraryActions; signOut
-    chat-store.ts           chats, threads, sendMessage, offers, markRead + bar/panel UI state
+    chat-store.ts           chats, threads (+ loadEarlier), sendMessage, offers, markRead + bar/panel UI state
     live.ts                 the tab's server-sent-events connection; stores subscribe with onLive()
+    notification-store.ts   the unread badge
     image.ts                shrink photos in the browser, then upload (uploadPhoto); ID documents (uploadVerificationFile)
+    product-import.ts       CSV parsing and row checks for bulk product import
+    shop-stats.ts           counts shop views and WhatsApp taps
+    sentry.ts               error-report options and scrubbing
     safe-next.ts            safeNext(): same-site redirect targets only
     categories.ts  format.ts  placeholder.ts  toast-store.ts
+e2e/                        Playwright browser tests
 ```
 
 ### The data layer contract (important)

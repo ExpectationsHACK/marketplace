@@ -15,7 +15,7 @@ cp .env.example .env.local   # SOKONI_API_URL, defaults to http://localhost:4000
 npm run dev                  # http://localhost:3000
 ```
 
-To sign in, open `/signin` and enter `+234 802 314 8890`. That's Amara, the demo seller: she has a shop, listings and chats. No SMS provider is connected yet, so in development the one-time code appears on the sign-in screen. Any other number creates a new account.
+To sign in, open `/signin` and enter `+234 802 314 8890`. That's Amara, the demo seller: she has a shop, listings and chats. In development the API doesn't send texts, so the one-time code appears on the sign-in screen. Any other number creates a new account.
 
 ## How it talks to the API
 
@@ -23,7 +23,11 @@ To sign in, open `/signin` and enter `+234 802 314 8890`. That's Amara, the demo
 - **The browser never calls the API directly.** It calls this app's `/api/*` route, which forwards to the API and adds the session token from an httpOnly cookie. Page scripts can't read the token, and no CORS is needed.
 - **Signing in and out** go through `/auth/session`, which sets and clears that cookie.
 
-`CLAUDE.md` is the working guide: architecture, the data, security and design rules. `SYSTEM.md` explains how the pieces fit and the security model; `DESIGN.md` covers visual decisions; `PRODUCT.md` covers product truth.
+- `PROJECT.md`: the state of the whole project (both repos): what's built, decisions and open items.
+- `CLAUDE.md`: the working guide: architecture, the data, security and design rules.
+- `SYSTEM.md`: how the pieces fit, and the security model.
+- `DESIGN.md`: visual decisions.
+- `PRODUCT.md`: product truth (users, positioning, principles).
 
 ## Checks
 
@@ -32,4 +36,5 @@ npx tsc --noEmit
 npm run lint
 npm test
 npm run build
+npm run test:e2e   # browser tests; needs the dev server and the API running
 ```
