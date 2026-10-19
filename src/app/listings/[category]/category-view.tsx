@@ -126,7 +126,8 @@ export function CategoryView({
           {/* Saved searches match on category and city, not a position. */}
           {!filters.near && <SaveSearchButton key={`${category}-${filters.city ?? ""}`} category={category} city={filters.city} />}
           <Menu
-            label="Sort listings"
+            // Includes the visible choice ("Newest"), so voice control can find the button by what it shows.
+            label={`Sort listings: ${SORTS.find((s) => s.id === filters.sort)?.label ?? "Newest"}`}
             buttonClassName="inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-semibold text-subdued transition-colors hover:text-fg"
             trigger={
               <>

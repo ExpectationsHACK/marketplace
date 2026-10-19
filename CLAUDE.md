@@ -21,7 +21,8 @@ npm run dev      # Next dev server (Turbopack). In the Claude desktop app use th
 npm run build    # Production build; must stay green. Every page renders per request, so the build never calls the API
 npm run lint     # ESLint (flat config)
 npm test         # Vitest: proxy.ts, the /api proxy, session and uploads routes, safeNext, same-site and IP helpers, CSV import, error scrubbing
-npm run test:e2e # Playwright browser tests (e2e/) against the running dev server and API, in Edge locally
+npm run test:e2e # Playwright browser tests (e2e/): key flows plus axe accessibility scans; dev server + API, Edge locally
+npm run perf:pages # render time and shipped JS per key page, against `next start -p 3100`
 npx tsc --noEmit # Typecheck (run `npx next typegen` first on a fresh clone, for PageProps/RouteContext)
 ```
 
@@ -92,7 +93,7 @@ e2e/                        Playwright browser tests
 
 The data comes from the Sokoni API (`../Monorepo Backend`, NestJS + Prisma). Its `API.md` documents every endpoint.
 
-- **Server Components fetch; Client Components don't (mostly).** Pages call `api()` / `apiOrNull()` from `lib/api/server.ts` and pass data down as props. Nothing is cached across requests, so data is always live. Wrap repeated lookups in React `cache()` (see `listing/[id]/page.tsx`, which shares one fetch between the page and `generateMetadata`).
+- **Server Components fetch; Client Components don't (mostly).** Pages call `api()` / `apiOrNull()` from `lib/api/server.ts` and pass data down as props. Nothing is cached across requests, so data is always live. Wrap repeated lookups in React `cache()` (see `listing/[id]/page.tsx`, which shares one fetch between the page and `generateMetadata`). Start any fetch that needs only the URL before awaiting the main record, so it doesn't wait in line (the listing's related items, the shop's catalog), and give it a no-op `.catch` so an early failure can't go unhandled.
 - **The browser only talks to this app.** Client code calls `api()` from `lib/api/client.ts`, which hits `/api/*`. The proxy route attaches `Authorization` from the httpOnly `sokoni_session` cookie. Never put the token anywhere page scripts can read it, and never call the API's origin from the browser.
 - **Writes, then refresh.** A client mutation calls the API, then `router.refresh()` to re-render server data (see `dashboard/listings/listings-view.tsx`). Saves and follows are the exception: they're optimistic in `lib/session.tsx` and roll back on failure.
 - **Session.** The root layout loads `getSessionOrNull()`: the user, their shop and their library. That goes into `SessionProvider`, and client components read it with `useSession()` and `useLibrary()`. Signed-out visitors get `me: null`; personal pages call `requireSession(path)`, which redirects to `/signin?next=…`. Await `requireSession` **before** any personal fetch, or a 401 can win the race and show the error page instead of redirecting.

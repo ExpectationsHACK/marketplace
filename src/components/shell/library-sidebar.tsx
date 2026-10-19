@@ -126,7 +126,8 @@ export function LibrarySidebar() {
           type="button"
           onClick={toggleCollapsed}
           className="group/lib flex h-10 items-center gap-3 rounded-full px-2 font-bold text-subdued transition-colors hover:text-fg"
-          aria-label="Collapse or expand saved and following"
+          // Starts with the visible words, so voice control ("click Saved & following") finds it.
+          aria-label="Saved & following: collapse or expand"
         >
           <Bookmark className="size-6" strokeWidth={1.75} aria-hidden />
           <span className="collapsed:hidden">Saved & following</span>

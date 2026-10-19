@@ -14,15 +14,20 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">) {
 
 export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;
+  // The catalog needs only the slug, so it loads alongside the shop instead of after it.
+  const catalogPromise = apiOrNull<Product[]>(`/storefronts/${encodeURIComponent(slug)}/products`);
+  // If the shop fails first, this one's failure must not go unhandled (awaiting it below still throws).
+  catalogPromise.catch(() => {});
   const shop = await getShop(slug);
   if (!shop) notFound();
 
   const owner = encodeURIComponent(shop.ownerId);
-  const [profile, catalog, listings] = await Promise.all([
+  const [profile, catalogOrNull, listings] = await Promise.all([
     apiOrNull<Profile>(`/users/${owner}`),
-    api<Product[]>(`/storefronts/${encodeURIComponent(slug)}/products`),
+    catalogPromise,
     api<Listing[]>(`/users/${owner}/listings`),
   ]);
+  const catalog = catalogOrNull ?? [];
 
   return <StorefrontView storefront={shop} owner={profile} catalog={catalog} oneOffListings={listings} />;
 }
