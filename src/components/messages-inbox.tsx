@@ -81,7 +81,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
   }
 
   if (status === "idle" || status === "loading" || opening) {
-    return <div className="h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] animate-pulse rounded-lg bg-surface" aria-busy aria-label="Loading your chats" />;
+    return <div className="h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] animate-pulse rounded-lg bg-surface" role="status" aria-busy aria-label="Loading your chats" />;
   }
 
   if (status === "error" && chats.length === 0) {

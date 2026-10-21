@@ -25,6 +25,7 @@ import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { Logo } from "./logo";
 import { NotificationBell } from "@/components/alerts";
 import { HistoryButtons } from "./history-buttons";
+import { initials } from "@/lib/placeholder";
 
 export function TopBar() {
   const pathname = usePathname();
@@ -186,7 +187,8 @@ export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
 
   return (
     <Menu
-      label="Account"
+      // Starts with what the button shows (the initials, unless there's a photo), so voice control can find it.
+      label={me.avatarUrl ? "Account menu" : `${initials(me.name)}, account menu`}
       side={side}
       buttonClassName={iconButtonStyles("md", "bg-surface")}
       trigger={<Avatar seed={me.id} name={me.name} image={me.avatarUrl} size={32} />}
