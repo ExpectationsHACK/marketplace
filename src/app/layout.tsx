@@ -10,6 +10,12 @@ import { ChatBar } from "@/components/shell/chat-bar";
 import { LiveUpdates } from "@/components/shell/live-updates";
 import { ChatPanel } from "@/components/shell/chat-panel";
 import { SessionProvider } from "@/lib/session";
+import { PwaSetup } from "@/components/pwa/install";
+import { LowDataProvider } from "@/lib/low-data";
+import { lowDataPreference } from "@/lib/low-data-server";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { getLocale } from "@/lib/i18n/server";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { getSessionOrNull, sessionWasRefused } from "@/lib/api/server";
 
 // Figtree: the closest free relative of Spotify's Circular/Spotify Mix —
@@ -20,6 +26,11 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
+  // Absolute URLs for link previews (og:image). SITE_URL is this app's public address.
+  metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
+  applicationName: "Sokoni",
+  appleWebApp: { capable: true, title: "Sokoni", statusBarStyle: "black" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
   title: {
     default: "Sokoni — Buy, sell, and run your shop with people you can trust",
     template: "%s · Sokoni",
@@ -49,10 +60,12 @@ const SHELL_SCRIPT = `try{var d=document.documentElement;if(localStorage.getItem
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // If the API is unreachable, render the shell signed out; the page itself
   // shows the error (app/error.tsx) instead of the whole app failing blank.
-  const session = await getSessionOrNull();
+  const [session, lowData] = await Promise.all([getSessionOrNull(), lowDataPreference()]);
+  const locale = await getLocale(session?.me.locale);
+  const t = (key: MessageKey) => translate(locale, key);
 
   return (
-    <html lang="en" className={`${figtree.variable} antialiased`} suppressHydrationWarning>
+    <html lang={locale} className={`${figtree.variable} antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SHELL_SCRIPT }} />
       </head>
@@ -62,8 +75,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           href="#main"
           className="sr-only z-[70] rounded-full bg-fg px-4 py-2 font-bold text-black focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
         >
-          Skip to content
+          {t("nav.skip")}
         </a>
+        <LocaleProvider locale={locale}>
+        <LowDataProvider mode={lowData.mode} active={lowData.active}>
         <SessionProvider session={session} clearStaleCookie={sessionWasRefused()}>
           <div className="lg:grid lg:h-dvh lg:grid-rows-[4rem_minmax(0,1fr)_4.5rem] lg:gap-y-2 lg:px-2">
             <TopBar />
@@ -84,7 +99,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <MobileNav />
           <LiveUpdates />
         </SessionProvider>
+        </LowDataProvider>
+        </LocaleProvider>
         <Toaster />
+        <PwaSetup />
       </body>
     </html>
   );

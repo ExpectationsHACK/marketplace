@@ -4,19 +4,28 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import type { CategoryInfo, Listing, PublicUser, SearchResult, SearchType, Storefront, TopResult } from "@/lib/types";
+import type { CategoryInfo, Listing, Product, PublicUser, SearchResult, SearchType, Storefront, TopResult } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
 import { Cover, ShopArt } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, chipStyles, iconButtonStyles } from "@/components/ui/button";
 import { BrowseTile } from "@/components/browse-tile";
 import { ListingCard } from "@/components/listing-card";
+import { ProductCard } from "@/components/product-card";
 import { ShopCard } from "@/components/shop-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { FollowButton, SaveButton } from "@/components/library-actions";
 import { SaveSearchButton } from "@/components/alerts";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const TYPE_LABEL: Record<SearchType, string> = { all: "All", listings: "Listings", shops: "Shops", sellers: "Sellers" };
+const TYPE_LABEL: Record<SearchType, MessageKey> = {
+  all: "search.all",
+  listings: "search.listings",
+  products: "search.products",
+  shops: "search.shops",
+  sellers: "search.sellers",
+};
 
 function hrefFor(q: string, type: SearchType) {
   const params = new URLSearchParams();
@@ -38,10 +47,12 @@ export function SearchView({
   browse?: { categories: CategoryInfo[]; shops: Storefront[] };
   result?: SearchResult;
 }) {
+  const t = useT();
   const listings = result?.listings ?? [];
   const shops = result?.shops ?? [];
   const sellers = result?.sellers ?? [];
-  const nothing = q && listings.length + shops.length + sellers.length === 0;
+  const products = result?.products ?? [];
+  const nothing = q && listings.length + products.length + shops.length + sellers.length === 0;
 
   return (
     <div className={`${pagePad} pb-6 pt-4 sm:pt-6`}>
@@ -50,7 +61,7 @@ export function SearchView({
       {browse ? (
         <section aria-labelledby="browse-all">
           <h1 id="browse-all" className="mb-4 text-2xl font-bold tracking-[-0.02em]">
-            Browse all
+            {t("search.browseAll")}
           </h1>
           <div className="grid grid-cols-2 gap-4 @3xl/main:grid-cols-3 @6xl/main:grid-cols-4">
             {browse.categories.map((cat) => (
@@ -67,38 +78,41 @@ export function SearchView({
         </section>
       ) : (
         <>
-          <h1 className="sr-only">{q ? `Search results for ${q}` : `All ${TYPE_LABEL[type].toLowerCase()}`}</h1>
+          <h1 className="sr-only">{q ? `Search results for ${q}` : t(TYPE_LABEL[type])}</h1>
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Result type" className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none]">
-            {(Object.keys(TYPE_LABEL) as SearchType[]).map((t) => (
+          <nav aria-label={t("search.resultType")} className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none]">
+            {(Object.keys(TYPE_LABEL) as SearchType[]).map((kind) => (
               <Link
-                key={t}
-                href={hrefFor(q, t)}
+                key={kind}
+                href={hrefFor(q, kind)}
                 replace
                 scroll={false}
-                aria-current={t === type ? "page" : undefined}
-                className={chipStyles(t === type)}
+                aria-current={kind === type ? "page" : undefined}
+                className={chipStyles(kind === type)}
               >
-                {TYPE_LABEL[t]}
+                {t(TYPE_LABEL[kind])}
               </Link>
             ))}
           </nav>
           {q && <SaveSearchButton key={q} q={q} />}
           </div>
 
+          {result?.closeMatches && (
+            <p role="status" className="mb-6 text-subdued">
+              {t("search.closeMatches", { q })}
+            </p>
+          )}
+
           {nothing ? (
             <div className="flex flex-col items-center py-16 text-center">
-              <p className="text-2xl font-bold">No results found for “{q}”</p>
-              <p className="mt-3 max-w-md text-subdued">
-                Check the spelling, or try fewer or different words. Can&apos;t find it? Post a wanted ad and let sellers come to
-                you.
-              </p>
+              <p className="text-2xl font-bold">{t("search.noResults", { q })}</p>
+              <p className="mt-3 max-w-md text-subdued">{t("search.noResultsHint")}</p>
               <Link href="/post?mode=classified" className={buttonStyles("primary", "md", "mt-8")}>
-                Post a wanted ad
+                {t("search.postWanted")}
               </Link>
             </div>
           ) : type === "all" ? (
-            <AllResults q={q} top={result?.topResult ?? null} listings={listings} shops={shops} sellers={sellers} />
+            <AllResults q={q} top={result?.topResult ?? null} listings={listings} products={products} shops={shops} sellers={sellers} />
           ) : (
             <section>
               {type === "listings" &&
@@ -110,6 +124,16 @@ export function SearchView({
                   </div>
                 ) : (
                   <EmptyType label="listings" q={q} />
+                ))}
+              {type === "products" &&
+                (products.length ? (
+                  <div className="shelf-row shelf-wrap">
+                    {products.map((p) => (
+                      <ProductCard key={p.id} product={p} />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyType label="shop products" q={q} />
                 ))}
               {type === "shops" &&
                 (shops.length ? (
@@ -147,12 +171,14 @@ function AllResults({
   q,
   top,
   listings,
+  products,
   shops,
   sellers,
 }: {
   q: string;
   top: TopResult | null;
   listings: Listing[];
+  products: Product[];
   shops: Storefront[];
   sellers: PublicUser[];
 }) {
@@ -201,6 +227,13 @@ function AllResults({
         )}
       </div>
 
+      {products.length > 0 && (
+        <Shelf title="Shop products" href={hrefFor(q, "products")}>
+          {products.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </Shelf>
+      )}
       {shops.length > 0 && (
         <Shelf title="Shops" href={hrefFor(q, "shops")}>
           {shops.map((s) => (
@@ -249,6 +282,24 @@ function TopResultCard({ result }: { result: TopResult }) {
         <div className="absolute bottom-5 right-5">
           <SaveButton listing={listing} variant="corner" />
         </div>
+      </article>
+    );
+  }
+  if (result.kind === "product") {
+    const { product } = result;
+    return (
+      <article className={base}>
+        <Cover seed={product.id} image={product.images[0]} title={product.title} category={product.category} className="size-24 shadow-[0_8px_24px_rgb(0_0_0/0.5)]" decorative />
+        <h3 className="mt-5 line-clamp-2 text-[2rem] font-bold leading-tight tracking-[-0.03em]">
+          <Link href={`/product/${product.id}`} className={stretched}>
+            {product.title}
+          </Link>
+        </h3>
+        <p className="tabular mt-1 text-subdued">
+          {formatPrice(product.price, product.currency)}
+          {!product.inStock && " · Out of stock"}
+        </p>
+        <span className={pill}>Shop product</span>
       </article>
     );
   }

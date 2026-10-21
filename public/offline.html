@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <title>You're offline · Sokoni</title>
+    <!-- Shown by the service worker (public/sw.js) when a page isn't saved on this device and there's no connection.
+         Self-contained on purpose: nothing else may be reachable. Colors are DESIGN.md's tokens. -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+        background: #000; color: #fff;
+        font: 400 16px/1.5 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main { max-width: 26rem; text-align: center; background: #121212; border-radius: 8px; padding: 40px 24px; }
+      svg { display: block; margin: 0 auto 24px; }
+      h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 8px; }
+      p { color: #b3b3b3; margin: 0 0 24px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+      a, button {
+        font: inherit; font-weight: 700; border-radius: 999px; padding: 12px 24px; cursor: pointer; text-decoration: none;
+      }
+      button { background: #1ed760; color: #000; border: 0; }
+      a { color: #fff; border: 1px solid #7c7c7c; }
+      button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 32 32" width="48" height="48" aria-hidden="true">
+        <circle cx="16" cy="16" r="11.5" fill="none" stroke="#1ed760" stroke-width="5" stroke-linecap="round" stroke-dasharray="50 72.3" transform="rotate(10.5 16 16)" />
+        <circle cx="24.1" cy="7.9" r="3.1" fill="#fff" />
+      </svg>
+      <h1>You're offline</h1>
+      <p>This page isn't saved on your phone yet. Pages you've opened recently, and the home feed, still work without a connection.</p>
+      <div class="actions">
+        <button type="button" onclick="location.reload()">Try again</button>
+        <a href="/">Home feed</a>
+      </div>
+    </main>
+  </body>
+</html>

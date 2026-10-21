@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { iconButtonStyles } from "@/components/ui/button";
+import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
+import { useLowData } from "@/lib/low-data";
+import { thumbOf } from "@/lib/photos";
 
 /** A row of a listing's photos; each opens the viewer. */
 export function PhotoStrip({ images, title, onOpen }: { images: string[]; title: string; onOpen: (index: number) => void }) {
@@ -21,7 +23,7 @@ export function PhotoStrip({ images, title, onOpen }: { images: string[]; title:
               className="block overflow-hidden rounded-md bg-tint transition-opacity hover:opacity-90"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
-              <img src={src} alt={`${title}, photo ${i + 1}`} loading="lazy" className="aspect-[4/3] w-48 object-cover @3xl/main:w-60" />
+              <img src={thumbOf(src)} alt={`${title}, photo ${i + 1}`} loading="lazy" className="aspect-[4/3] w-48 object-cover @3xl/main:w-60" />
             </button>
           </li>
         ))}
@@ -47,6 +49,9 @@ export function PhotoViewer({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const open = index !== null;
+  const lowData = useLowData().active;
+  // Low-data mode: thumbnails until asked, per photo.
+  const [full, setFull] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const dialog = ref.current;
@@ -82,7 +87,20 @@ export function PhotoViewer({
           </div>
           <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-6">
             {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
-            <img src={images[index]} alt={`${title}, photo ${index + 1} of ${count}`} className="max-h-full max-w-full rounded-md object-contain" />
+            <img
+              src={lowData && !full.has(images[index]) ? thumbOf(images[index]) : images[index]}
+              alt={`${title}, photo ${index + 1} of ${count}`}
+              className="max-h-full max-w-full rounded-md object-contain"
+            />
+            {lowData && !full.has(images[index]) && thumbOf(images[index]) !== images[index] && (
+              <button
+                type="button"
+                onClick={() => setFull((s) => new Set(s).add(images[index]))}
+                className={buttonStyles("outline", "sm", "absolute bottom-8 left-1/2 -translate-x-1/2 bg-black/70")}
+              >
+                Load full photo
+              </button>
+            )}
             {count > 1 && (
               <>
                 <button

@@ -27,6 +27,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { glyphFor, initials, seedColor, type GlyphName } from "@/lib/placeholder";
+import { photoSrcSet, thumbOf } from "@/lib/photos";
+import { Photo } from "./photo";
 
 const GLYPHS: Record<GlyphName, LucideIcon> = {
   bag: ShoppingBag,
@@ -97,9 +99,8 @@ export function Cover({
         className={`relative overflow-hidden ${rounded} ${className}`}
         style={{ backgroundColor: fill }}
       >
-        {/* Uploaded photos are sized by the API (1600px WebP plus a 480px thumbnail); next/image would add nothing. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} srcSet={photoSrcSet(image)} sizes="(max-width: 640px) 50vw, 320px" alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        {/* Uploaded photos are sized by the API (1600px WebP plus a 480px thumbnail); Photo picks one, and only the thumbnail in low-data mode. */}
+        <Photo src={image} srcSet={photoSrcSet(image)} sizes="(max-width: 640px) 50vw, 320px" className="absolute inset-0 size-full object-cover" />
       </div>
     );
   }
@@ -146,8 +147,9 @@ export function Avatar({
     return (
       // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
       <img
-        src={image}
+        src={thumbOf(image)}
         alt=""
+        loading="lazy"
         width={size}
         height={size}
         className={`inline-block shrink-0 rounded-full bg-tint object-cover ${className}`}
@@ -171,11 +173,6 @@ export function Avatar({
   );
 }
 
-/** Photos uploaded since the API began resizing have a 480px thumbnail beside them (<uuid>-480.webp). */
-export function photoSrcSet(image: string): string | undefined {
-  const m = /^(\/uploads\/[0-9a-f-]{36})\.webp$/.exec(image);
-  return m ? `${m[1]}-480.webp 480w, ${image} 1600w` : undefined;
-}
 
 /**
  * A shop's square logo tile: the uploaded logo, or a monogram in the shop's
@@ -195,8 +192,9 @@ export function ShopLogo({
     return (
       // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
       <img
-        src={shop.logoUrl}
+        src={thumbOf(shop.logoUrl)}
         alt=""
+        loading="lazy"
         width={size}
         height={size}
         className={`shrink-0 bg-tint object-cover ${radius} ${className}`}
@@ -240,7 +238,7 @@ export function ShopArt({
   if (image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
-      <img src={image} alt="" className={`aspect-square w-full object-cover ${shape} ${className}`} />
+      <img src={thumbOf(image)} alt="" loading="lazy" className={`aspect-square w-full object-cover ${shape} ${className}`} />
     );
   }
   return (

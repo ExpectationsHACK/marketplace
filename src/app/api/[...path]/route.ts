@@ -16,7 +16,7 @@ function acceptable(segments: string[]): boolean {
 }
 
 const FORWARD_REQUEST = ["accept", "content-type", "accept-language"];
-const FORWARD_RESPONSE = ["content-type", "cache-control", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "x-accel-buffering"];
+const FORWARD_RESPONSE = ["content-type", "content-disposition", "cache-control", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "x-accel-buffering"];
 
 async function forward(request: NextRequest, ctx: RouteContext<"/api/[...path]">) {
   const { path } = await ctx.params;

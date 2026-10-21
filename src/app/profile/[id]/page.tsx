@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, ChevronDown, Clock, MessageCircle, Phone, Star } from "lucide-react";
+import { BadgeCheck, ChevronDown, Clock, MessageCircle, Phone, ShoppingBag, Star } from "lucide-react";
 import type { Listing, Profile, Review, ReviewEligibility, Storefront } from "@/lib/types";
 import { ReviewForm, ReviewReply } from "@/components/review-form";
 import { api, apiOrNull, getSessionOrNull } from "@/lib/api/server";
@@ -34,8 +34,9 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-export default async function ProfilePage({ params }: PageProps<"/profile/[id]">) {
+export default async function ProfilePage({ params, searchParams }: PageProps<"/profile/[id]">) {
   const { id } = await params;
+  const invited = (await searchParams).review === "1";
   const user = await getProfile(id);
   if (!user) notFound();
 
@@ -178,7 +179,7 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
           <h2 id="reviews-heading" className="text-2xl font-bold tracking-[-0.02em]">
             Reviews
           </h2>
-          {eligibility?.canReview && <ReviewForm userId={user.id} firstName={firstName} />}
+          {eligibility?.canReview && <ReviewForm userId={user.id} firstName={firstName} invited={invited} />}
           {eligibility?.reason === "NO_CONVERSATION" && (
             <p className="mt-2 text-sm text-subdued">
               Reviews come from people who&apos;ve dealt with {firstName}: you can leave one after you&apos;ve chatted about a deal.
@@ -199,6 +200,12 @@ export default async function ProfilePage({ params }: PageProps<"/profile/[id]">
                       </Link>
                       <Stars rating={review.rating} />
                     </div>
+                    {review.verifiedPurchase && (
+                      <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-fg">
+                        <ShoppingBag className="size-3.5" aria-hidden />
+                        Verified purchase
+                      </p>
+                    )}
                     {review.comment && <p className="mt-3 leading-relaxed text-subdued">{review.comment}</p>}
                     <p className="mt-3 text-xs text-subdued">
                       {new Date(review.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}

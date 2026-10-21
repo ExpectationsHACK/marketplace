@@ -26,6 +26,15 @@ const nextConfig: NextConfig = {
         source: "/:path((?!uploads/).*)",
         headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" }],
       },
+      // The service worker: always revalidated, so a new version is picked up on the next visit, and only our own scripts.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
     ];
   },
 };

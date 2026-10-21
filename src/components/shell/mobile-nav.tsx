@@ -7,20 +7,23 @@ import { iconButtonStyles } from "@/components/ui/button";
 import { AccountMenu } from "./top-bar";
 import { Logo } from "./logo";
 import { NotificationBell } from "@/components/alerts";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const tabs = [
-  { href: "/", label: "Home", icon: House, match: (p: string) => p === "/" },
-  { href: "/search", label: "Search", icon: Search, match: (p: string) => p.startsWith("/search") || p.startsWith("/listings/") },
-  { href: "/library", label: "Saved", icon: Bookmark, match: (p: string) => p === "/library" || p === "/saved" },
-  { href: "/post", label: "Sell", icon: Plus, match: (p: string) => p.startsWith("/post") },
+const tabs: { href: string; label: MessageKey; icon: typeof House; match: (p: string) => boolean }[] = [
+  { href: "/", label: "nav.home", icon: House, match: (p: string) => p === "/" },
+  { href: "/search", label: "nav.search", icon: Search, match: (p: string) => p.startsWith("/search") || p.startsWith("/listings/") },
+  { href: "/library", label: "nav.saved", icon: Bookmark, match: (p: string) => p === "/library" || p === "/saved" },
+  { href: "/post", label: "nav.sell", icon: Plus, match: (p: string) => p.startsWith("/post") },
 ];
 
 /** Spotify mobile's bottom tab bar, fading up from black. */
 export function MobileNav() {
+  const t = useT();
   const pathname = usePathname();
   return (
     <nav
-      aria-label="Primary"
+      aria-label={t("nav.primary")}
       className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-black from-55% to-transparent pb-[env(safe-area-inset-bottom)] pt-6 lg:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-4">
@@ -40,7 +43,7 @@ export function MobileNav() {
                   strokeWidth={active ? 2.25 : 1.75}
                   aria-hidden
                 />
-                {label}
+                {t(label)}
               </Link>
             </li>
           );
@@ -51,11 +54,12 @@ export function MobileNav() {
 }
 
 export function MobileHeader() {
+  const t = useT();
   return (
     <header className="flex h-14 items-center justify-between bg-canvas px-4 lg:hidden">
       <Logo />
       <div className="flex items-center gap-1">
-        <Link href="/messages" aria-label="Messages" className={iconButtonStyles("md")}>
+        <Link href="/messages" aria-label={t("nav.messages")} className={iconButtonStyles("md")}>
           <MessageCircle className="size-6" strokeWidth={1.75} aria-hidden />
         </Link>
         <NotificationBell size="md" />

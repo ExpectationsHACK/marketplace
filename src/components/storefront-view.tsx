@@ -9,6 +9,8 @@ import { useSession } from "@/lib/session";
 import { recordShopEvent } from "@/lib/shop-stats";
 import { seedColor } from "@/lib/placeholder";
 import { Cover, ShopLogo } from "@/components/ui/cover";
+import { Photo } from "@/components/ui/photo";
+import { photoSrcSet } from "@/lib/photos";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
@@ -35,8 +37,7 @@ function ShopBanner({ storefront, catalog }: { storefront: Storefront; catalog: 
   if (storefront.coverUrl) {
     return (
       <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
-        <img src={storefront.coverUrl} alt="" className="size-full object-cover" />
+        <Photo src={storefront.coverUrl} srcSet={photoSrcSet(storefront.coverUrl)} sizes="100vw" loading="eager" className="size-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
       </div>
     );

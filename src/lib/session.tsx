@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Library, Listing, MeUser, RecentEntry, Storefront } from "./types";
 import { api, goToSignIn, isUnauthorized } from "./api/client";
 import { toast } from "./toast-store";
+import { forgetThisDevice } from "./pwa";
 
 // Who is signed in, their shop, and their "Saved & following" library.
 // The root layout loads all three on the server (lib/api/server.ts →
@@ -155,6 +156,7 @@ export function isFollowing(library: Library, storefrontId: string) {
 
 /** Signs out and reloads, so every server-rendered piece of the page drops personal data. */
 export async function signOut() {
+  await forgetThisDevice();
   await fetch("/auth/session", { method: "DELETE" });
   // A full load on purpose: client stores (chats, library) still hold the previous person's data.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

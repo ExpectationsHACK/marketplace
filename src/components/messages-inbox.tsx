@@ -13,6 +13,7 @@ import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { BlockedNotice, ChatMenu, MessageWarning } from "@/components/chat-safety";
 import { ChatTools, OfferCard } from "@/components/chat-offers";
+import { MeetupCard } from "@/components/chat-meetup";
 
 function stamp(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -225,6 +226,13 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                   return (
                     <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                       <OfferCard message={{ ...m, offer: m.offer }} mine={mine} />
+                    </div>
+                  );
+                }
+                if (m.meetup) {
+                  return (
+                    <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                      <MeetupCard message={{ ...m, meetup: m.meetup }} mine={mine} />
                     </div>
                   );
                 }

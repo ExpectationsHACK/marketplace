@@ -4,6 +4,7 @@ import type { Storefront } from "@/lib/types";
 import { initials, seedColor } from "@/lib/placeholder";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ShopLogo } from "@/components/ui/cover";
+import { thumbOf } from "@/lib/photos";
 import { FollowButton } from "@/components/library-actions";
 
 /**
@@ -26,7 +27,7 @@ export function ShopCard({ storefront }: { storefront: Storefront }) {
         </span>
         {storefront.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
-          <img src={storefront.coverUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          <img src={thumbOf(storefront.coverUrl)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
         )}
         {storefront.logoUrl ? (
           <ShopLogo shop={storefront} size={56} className="relative shadow-[0_4px_12px_rgb(0_0_0/0.35)] ring-2 ring-white/25" />

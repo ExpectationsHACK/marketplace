@@ -25,7 +25,7 @@ for (const path of SIGNED_OUT) {
 // Signed in: one fresh account, signed in once through the real session route
 // (sign-in codes are rate-limited), with its cookies reused by every test in the group.
 const SIGNED_IN_STATE = "test-results/.auth/access-checker.json";
-const SIGNED_IN = ["/dashboard", "/messages", "/post?mode=classified", "/notifications", "/saved", "/account/profile", "/account/devices", "/onboarding"];
+const SIGNED_IN = ["/dashboard", "/messages", "/post?mode=classified", "/notifications", "/saved", "/account/profile", "/account/settings", "/account/devices", "/onboarding"];
 
 test.describe("signed in", () => {
   test.beforeAll(async ({ browser, baseURL }) => {

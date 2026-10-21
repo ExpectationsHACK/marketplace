@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LanguagePicker } from "@/components/language-picker";
 
 const columns = [
   {
@@ -57,7 +58,10 @@ export function SiteFooter() {
       </div>
       <div className="mt-12 h-px bg-line" aria-hidden />
       <div className="mt-8 flex flex-col gap-2 text-sm text-subdued sm:flex-row sm:justify-between">
-        <p>© 2026 Sokoni</p>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <p>© 2026 Sokoni</p>
+          <LanguagePicker showLabel={false} />
+        </div>
         <p>Demo build: every person, shop, listing and chat shown is fictional sample data.</p>
       </div>
     </footer>

@@ -16,6 +16,7 @@ import { copyText } from "@/components/library-actions";
 import { WhatsAppNumber } from "./whatsapp-number";
 import { ProductImport } from "./product-import";
 import { ShopStatsPanel } from "./shop-stats";
+import { thumbOf } from "@/lib/photos";
 
 // Only claims the product already makes; plan pricing and limits aren't decided yet.
 const PLAN_COPY = {
@@ -313,7 +314,7 @@ function ShopImages({ storefront }: { storefront: Storefront }) {
         "cover",
         storefront.coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
-          <img src={storefront.coverUrl} alt="" className="h-16 w-28 shrink-0 rounded-md object-cover" />
+          <img src={thumbOf(storefront.coverUrl)} alt="" className="h-16 w-28 shrink-0 rounded-md object-cover" />
         ) : (
           <span aria-hidden className="flex h-16 w-28 shrink-0 items-center justify-center rounded-md bg-tint text-xs text-subdued">
             No cover

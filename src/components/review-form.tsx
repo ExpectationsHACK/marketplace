@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Star } from "lucide-react";
 import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
@@ -11,8 +11,13 @@ import { buttonStyles, inputStyles, labelStyles } from "@/components/ui/button";
 const WORDS = ["", "Poor", "Fair", "Okay", "Good", "Excellent"];
 
 /** "Leave a review": shown only to people who've actually dealt with this person. */
-export function ReviewForm({ userId, firstName }: { userId: string; firstName: string }) {
+export function ReviewForm({ userId, firstName, invited = false }: { userId: string; firstName: string; invited?: boolean }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  // Arrived from "marked sold to you": bring the form into view.
+  useEffect(() => {
+    if (invited) formRef.current?.scrollIntoView({ block: "center" });
+  }, [invited]);
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
@@ -41,7 +46,7 @@ export function ReviewForm({ userId, firstName }: { userId: string; firstName: s
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 max-w-2xl rounded-lg bg-surface p-5">
+    <form ref={formRef} onSubmit={submit} className="mt-4 max-w-2xl rounded-lg bg-surface p-5">
       <h3 className="font-bold">Review {firstName}</h3>
       <fieldset className="mt-3">
         <legend className="sr-only">Rating</legend>

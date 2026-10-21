@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { CircleCheck, Ellipsis, Eye, Pencil, Plus, RotateCcw, Tag, Trash2 } from "lucide-react";
 import type { Listing } from "@/lib/types";
 import { categoryMeta } from "@/lib/categories";
@@ -12,6 +13,7 @@ import { toast } from "@/lib/toast-store";
 import { Cover } from "@/components/ui/cover";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
+import { MarkSoldDialog } from "@/components/mark-sold-dialog";
 
 const statusStyle: Record<Listing["status"], { label: string; dot: string }> = {
   ACTIVE: { label: "Live", dot: "bg-accent" },
@@ -33,7 +35,7 @@ function runner(refresh: () => void) {
   };
 }
 
-function actionsFor(listing: Listing, run: ReturnType<typeof runner>): MenuItem[] {
+function actionsFor(listing: Listing, run: ReturnType<typeof runner>, markSold: (listing: Listing) => void): MenuItem[] {
   const path = `/listings/${encodeURIComponent(listing.id)}`;
   const setStatus = (status: Listing["status"]) => () => api(path, { method: "PATCH", body: { status } });
   const renew = () => api(`${path}/renew`, { method: "POST" });
@@ -43,7 +45,7 @@ function actionsFor(listing: Listing, run: ReturnType<typeof runner>): MenuItem[
     items.push({
       label: "Mark as sold",
       icon: Tag,
-      onSelect: () => run(setStatus("SOLD"), "Marked as sold"),
+      onSelect: () => markSold(listing),
     });
   } else {
     items.push({
@@ -74,6 +76,7 @@ function actionsFor(listing: Listing, run: ReturnType<typeof runner>): MenuItem[
 export function ListingsView({ listings }: { listings: Listing[] }) {
   const router = useRouter();
   const run = runner(() => router.refresh());
+  const [selling, setSelling] = useState<Listing | null>(null);
 
   return (
     <div>
@@ -157,7 +160,7 @@ export function ListingsView({ listings }: { listings: Listing[] }) {
                       label={`Actions for ${listing.title}`}
                       buttonClassName={iconButtonStyles("sm")}
                       trigger={<Ellipsis className="size-5" aria-hidden />}
-                      items={actionsFor(listing, run)}
+                      items={actionsFor(listing, run, setSelling)}
                     />
                   </td>
                 </tr>
@@ -166,6 +169,7 @@ export function ListingsView({ listings }: { listings: Listing[] }) {
           </tbody>
         </table>
       )}
+      <MarkSoldDialog listing={selling} onClose={() => setSelling(null)} onDone={() => router.refresh()} />
     </div>
   );
 }

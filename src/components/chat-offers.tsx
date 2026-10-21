@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { HandCoins, X } from "lucide-react";
+import { CalendarClock, HandCoins, Tag, X } from "lucide-react";
 import type { ConversationSummary, Message, OfferStatus } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
-import { answerOffer, makeOffer } from "@/lib/chat-store";
+import { answerOffer, makeOffer, refreshChats, refreshThread } from "@/lib/chat-store";
+import { api } from "@/lib/api/client";
+import { MeetupForm } from "@/components/chat-meetup";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
 import { buttonStyles, chipStyles } from "@/components/ui/button";
@@ -79,12 +81,15 @@ const SELLER_REPLIES = ["Yes, it's still available.", "The price is firm, sorry.
  * edited before sending) and, in a chat about a live listing, "Make an offer".
  */
 export function ChatTools({ chat, meId, onPick, compact = false }: { chat: ConversationSummary; meId: string; onPick: (text: string) => void; compact?: boolean }) {
-  const [offering, setOffering] = useState(false);
+  const [mode, setMode] = useState<"replies" | "offer" | "meetup" | "sold">("replies");
+  const offering = mode === "offer";
+  const setOffering = (on: boolean) => setMode(on ? "offer" : "replies");
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
   const listing = chat.listing;
   const selling = listing?.sellerId === meId;
   const canOffer = listing?.status === "ACTIVE";
+  const canMarkSold = selling && canOffer && chat.canReply;
   const replies = selling ? SELLER_REPLIES : BUYER_REPLIES;
   const value = Number(amount);
   const valid = Number.isInteger(value) && value > 0;
@@ -102,6 +107,40 @@ export function ChatTools({ chat, meId, onPick, compact = false }: { chat: Conve
     } finally {
       setSending(false);
     }
+  }
+
+  async function markSold() {
+    if (!listing) return;
+    setSending(true);
+    try {
+      await api(`/listings/${encodeURIComponent(listing.id)}/sold`, { method: "POST", body: { buyerId: chat.withUser.id } });
+      toast(`Marked sold to ${chat.withUser.name}. They can now leave you a verified review.`);
+      setMode("replies");
+      await Promise.all([refreshChats(), refreshThread(chat.id)]);
+    } catch (error) {
+      toast(errorMessage(error, "That didn't go through. Try again."));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (mode === "meetup") return <MeetupForm conversationId={chat.id} onDone={() => setMode("replies")} compact={compact} />;
+
+  if (mode === "sold" && listing) {
+    return (
+      <div className={`flex flex-wrap items-center gap-2 ${compact ? "mt-3" : "border-t border-line px-3 pt-3"}`}>
+        <p className="w-full text-sm text-fg">
+          Mark <strong className="font-bold">{listing.title}</strong> sold to <strong className="font-bold">{chat.withUser.name}</strong>? It leaves your feeds, and their review of
+          you will show as a verified purchase.
+        </p>
+        <button type="button" disabled={sending} onClick={markSold} className={buttonStyles("primary", "sm")}>
+          Mark sold
+        </button>
+        <button type="button" onClick={() => setMode("replies")} className={buttonStyles("ghost", "sm")}>
+          Not yet
+        </button>
+      </div>
+    );
   }
 
   if (offering && listing) {
@@ -139,6 +178,18 @@ export function ChatTools({ chat, meId, onPick, compact = false }: { chat: Conve
         <button type="button" onClick={() => setOffering(true)} className={chipStyles(false)}>
           <HandCoins className="size-4" aria-hidden />
           {selling ? "Offer a price" : "Make an offer"}
+        </button>
+      )}
+      {chat.canReply && (
+        <button type="button" onClick={() => setMode("meetup")} className={chipStyles(false)}>
+          <CalendarClock className="size-4" aria-hidden />
+          Suggest a meet-up
+        </button>
+      )}
+      {canMarkSold && (
+        <button type="button" onClick={() => setMode("sold")} className={chipStyles(false)}>
+          <Tag className="size-4" aria-hidden />
+          Sold to {chat.withUser.name.split(" ")[0]}
         </button>
       )}
       {replies.slice(0, compact ? 2 : replies.length).map((text) => (

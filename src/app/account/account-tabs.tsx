@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { chipStyles } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const tabs = [
-  { href: "/account/profile", label: "Profile" },
-  { href: "/account/devices", label: "Signed-in devices" },
-  { href: "/account/blocked", label: "Blocked people" },
+const tabs: { href: string; label: MessageKey }[] = [
+  { href: "/account/profile", label: "account.profile" },
+  { href: "/account/settings", label: "account.settings" },
+  { href: "/account/devices", label: "account.devices" },
+  { href: "/account/blocked", label: "account.blocked" },
 ];
 
 export function AccountTabs() {
+  const t = useT();
   const pathname = usePathname();
   return (
     <nav aria-label="Account" className="mt-6 flex gap-2 overflow-x-auto [scrollbar-width:none]">
@@ -18,7 +22,7 @@ export function AccountTabs() {
         const active = pathname === tab.href;
         return (
           <Link key={tab.href} href={tab.href} aria-current={active ? "page" : undefined} className={chipStyles(active)}>
-            {tab.label}
+            {t(tab.label)}
           </Link>
         );
       })}

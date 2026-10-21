@@ -263,6 +263,18 @@ export async function answerOffer(conversationId: string, messageId: string, sta
   await Promise.all([refreshThread(conversationId), refreshChats()]);
 }
 
+/** Suggest a time (an ISO date-time) and a public place to meet. */
+export async function proposeMeetup(conversationId: string, at: string, place: string): Promise<void> {
+  await api<Message>(`/conversations/${encodeURIComponent(conversationId)}/meetups`, { method: "POST", body: { at, place } });
+  await Promise.all([refreshThread(conversationId), refreshChats()]);
+}
+
+/** Accept or decline their suggestion, or cancel one (either person). */
+export async function answerMeetup(conversationId: string, messageId: string, status: "ACCEPTED" | "DECLINED" | "CANCELLED"): Promise<void> {
+  await api<Message>(`/conversations/${encodeURIComponent(conversationId)}/meetups/${encodeURIComponent(messageId)}`, { method: "PUT", body: { status } });
+  await Promise.all([refreshThread(conversationId), refreshChats()]);
+}
+
 /** Clears the unread dot once the thread has been shown. */
 export function markRead(conversationId: string) {
   const chat = list.chats.find((c) => c.id === conversationId);

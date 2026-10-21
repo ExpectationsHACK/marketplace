@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Plus, Search, ShieldCheck, Store } from "lucide-react";
+import { InstallBanner } from "@/components/pwa/install";
+import { useT } from "@/lib/i18n/client";
 import type { CategoryInfo, Listing, Storefront } from "@/lib/types";
 import { useLibrary, useSession } from "@/lib/session";
 import { Cover } from "@/components/ui/cover";
@@ -35,6 +37,7 @@ export function HomeFeed({
   shops: Storefront[];
   categories: CategoryInfo[];
 }) {
+  const t = useT();
   const { myShop } = useSession();
   const library = useLibrary();
   const [hoverTint, setHoverTint] = useState<string | null>(null);
@@ -73,8 +76,9 @@ export function HomeFeed({
       </div>
 
       <div className="px-4 pt-6 sm:px-6 sm:pt-10">
+        <InstallBanner />
         <h1 className="max-w-3xl text-[clamp(2rem,5cqi,3.5rem)] font-black leading-[1.05] tracking-[-0.035em] text-fg [text-wrap:balance]">
-          Buy and sell with people you can trust.
+          {t("home.title")}
         </h1>
         <p className="mt-3 max-w-2xl text-base text-fg/80 sm:text-lg">
           Classified ads and WhatsApp shops across Nigeria, Ghana and Kenya. Find it, check the seller&apos;s trust score, and

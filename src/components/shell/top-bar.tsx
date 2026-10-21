@@ -26,8 +26,10 @@ import { Logo } from "./logo";
 import { NotificationBell } from "@/components/alerts";
 import { HistoryButtons } from "./history-buttons";
 import { initials } from "@/lib/placeholder";
+import { useT } from "@/lib/i18n/client";
 
 export function TopBar() {
+  const t = useT();
   const pathname = usePathname();
   const onHome = pathname === "/";
   return (
@@ -40,7 +42,7 @@ export function TopBar() {
       <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
         <Link
           href="/"
-          aria-label="Home"
+          aria-label={t("nav.home")}
           aria-current={onHome ? "page" : undefined}
           className={iconButtonStyles("md", `bg-surface ${onHome ? "text-fg" : ""}`)}
         >
@@ -54,9 +56,9 @@ export function TopBar() {
       <div className="flex shrink-0 items-center gap-2">
         <Link href="/post" className={buttonStyles("primary", "sm", "h-8")}>
           <Plus className="-ml-1 size-4" strokeWidth={3} aria-hidden />
-          Post an ad
+          {t("top.post")}
         </Link>
-        <Link href="/messages" aria-label="Messages" className={iconButtonStyles("sm")}>
+        <Link href="/messages" aria-label={t("nav.messages")} className={iconButtonStyles("sm")}>
           <MessageCircle className="size-5" strokeWidth={1.75} aria-hidden />
         </Link>
         <NotificationBell />
@@ -79,6 +81,7 @@ function SearchBoxShell() {
  * update as you type (debounced URL replace). Ctrl/⌘+K focuses it.
  */
 function SearchBox() {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -126,7 +129,7 @@ function SearchBox() {
     >
       <Search className="pointer-events-none absolute left-3 size-6 group-focus-within/search:text-fg" strokeWidth={1.75} aria-hidden />
       <label htmlFor="global-search" className="sr-only">
-        Search listings, shops and sellers
+        {t("top.searchLabel")}
       </label>
       <input
         ref={inputRef}
@@ -145,14 +148,14 @@ function SearchBox() {
             go("", true);
           }
         }}
-        placeholder="Search phones, rentals, jobs, services…"
+        placeholder={t("top.searchPlaceholder")}
         className="h-full w-full rounded-full bg-transparent pl-12 pr-24 text-base text-fg placeholder:text-subdued focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       <div className="absolute right-2 flex items-center">
         {value && (
           <button
             type="button"
-            aria-label="Clear search"
+            aria-label={t("top.clearSearch")}
             onClick={() => {
               setValue("");
               go("", true);
@@ -164,7 +167,7 @@ function SearchBox() {
           </button>
         )}
         <span className="mx-1 h-6 w-px bg-faint" aria-hidden />
-        <Link href="/search" aria-label="Browse all categories" className={iconButtonStyles("sm")}>
+        <Link href="/search" aria-label={t("nav.browseAll")} className={iconButtonStyles("sm")}>
           <LayoutGrid className="size-5" strokeWidth={1.75} aria-hidden />
         </Link>
       </div>
@@ -175,12 +178,13 @@ function SearchBox() {
 export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
   const { me, myShop: storefront } = useSession();
   const pathname = usePathname();
+  const t = useT();
 
   if (!me) {
     const next = pathname === "/signin" ? "/" : pathname;
     return (
       <Link href={`/signin?next=${encodeURIComponent(next)}`} className={buttonStyles("outline", "sm", "h-8")}>
-        Sign in
+        {t("top.signIn")}
       </Link>
     );
   }
@@ -188,20 +192,20 @@ export function AccountMenu({ side = "bottom" }: { side?: "bottom" | "top" }) {
   return (
     <Menu
       // Starts with what the button shows (the initials, unless there's a photo), so voice control can find it.
-      label={me.avatarUrl ? "Account menu" : `${initials(me.name)}, account menu`}
+      label={me.avatarUrl ? t("menu.account") : t("menu.accountOf", { initials: initials(me.name) })}
       side={side}
       buttonClassName={iconButtonStyles("md", "bg-surface")}
       trigger={<Avatar seed={me.id} name={me.name} image={me.avatarUrl} size={32} />}
       items={[
-        { label: "Profile", icon: User, href: `/profile/${me.id}` },
-        { label: "Seller hub", icon: LayoutDashboard, href: "/dashboard" },
+        { label: t("menu.profile"), icon: User, href: `/profile/${me.id}` },
+        { label: t("menu.sellerHub"), icon: LayoutDashboard, href: "/dashboard" },
         ...(storefront
-          ? [{ label: "Your shop", icon: Store, href: `/s/${storefront.slug}` }]
-          : [{ label: "Open a shop", icon: Store, href: "/onboarding" }]),
-        { label: me.verified ? "Verification" : "Get verified", icon: BadgeCheck, href: "/verify", divider: true },
-        ...(me.role !== "USER" ? [{ label: "Moderation", icon: ShieldCheck, href: "/admin" }] : []),
-        { label: "Account settings", icon: Settings, href: "/account/profile", divider: true },
-        { label: "Sign out", icon: LogOut, onSelect: () => void signOut() },
+          ? [{ label: t("menu.yourShop"), icon: Store, href: `/s/${storefront.slug}` }]
+          : [{ label: t("menu.openShop"), icon: Store, href: "/onboarding" }]),
+        { label: me.verified ? t("menu.verification") : t("menu.getVerified"), icon: BadgeCheck, href: "/verify", divider: true },
+        ...(me.role !== "USER" ? [{ label: t("menu.moderation"), icon: ShieldCheck, href: "/admin" }] : []),
+        { label: t("menu.settings"), icon: Settings, href: "/account/settings", divider: true },
+        { label: t("menu.signOut"), icon: LogOut, onSelect: () => void signOut() },
       ]}
     />
   );

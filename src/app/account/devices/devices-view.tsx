@@ -8,6 +8,7 @@ import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { timeAgo } from "@/lib/format";
 import { toast } from "@/lib/toast-store";
+import { forgetThisDevice } from "@/lib/pwa";
 import { buttonStyles } from "@/components/ui/button";
 
 const isPhone = (device: string) => /Android|iPhone/.test(device);
@@ -32,6 +33,8 @@ export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
 
   async function everywhere() {
     setBusy("all");
+    // The API drops every device's push subscription too; this also clears what this browser saved.
+    await forgetThisDevice();
     const res = await fetch("/auth/session?everywhere=1", { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       setBusy(null);

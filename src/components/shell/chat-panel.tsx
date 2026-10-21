@@ -18,6 +18,7 @@ import { SaveButton } from "@/components/library-actions";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { MessageWarning } from "@/components/chat-safety";
 import { ChatTools, OfferCard } from "@/components/chat-offers";
+import { MeetupCard } from "@/components/chat-meetup";
 
 /**
  * The right-hand view (Spotify desktop's now-playing slot), showing the
@@ -162,6 +163,13 @@ function ChatDetail({
               return (
                 <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                   <OfferCard message={{ ...m, offer: m.offer }} mine={mine} compact />
+                </li>
+              );
+            }
+            if (m.meetup) {
+              return (
+                <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                  <MeetupCard message={{ ...m, meetup: m.meetup }} mine={mine} compact />
                 </li>
               );
             }

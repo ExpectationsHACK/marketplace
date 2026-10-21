@@ -8,7 +8,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/search">) {
   return { title: query ? `Search: ${query}` : "Search" };
 }
 
-const TYPES: SearchType[] = ["all", "listings", "shops", "sellers"];
+const TYPES: SearchType[] = ["all", "listings", "products", "shops", "sellers"];
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const params = await searchParams;

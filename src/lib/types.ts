@@ -56,6 +56,8 @@ export interface MeUser extends PublicUser {
   phone: string;
   email?: string;
   phoneVerified: boolean;
+  /** Interface language: en, fr or sw. */
+  locale: string;
 }
 
 export interface Storefront {
@@ -123,6 +125,8 @@ export interface Review {
   comment?: string;
   createdAt: string;
   from: SellerSummary;
+  /** The reviewer bought from this seller: the seller marked a listing sold to them. */
+  verifiedPurchase: boolean;
   /** The reviewed person's public answer. */
   reply?: { body: string; at: string };
 }
@@ -145,6 +149,8 @@ export interface Message {
   warnings?: ScamSignal[];
   /** Set when the message is an offer on the chat's listing. */
   offer?: { amount: number; currency: string; status: OfferStatus };
+  /** Set when the message suggests a meet-up: when (ISO) and where. */
+  meetup?: { at: string; place: string; status: MeetupStatus };
 }
 
 /** Someone I blocked (GET /me/blocks). */
@@ -181,6 +187,17 @@ export interface ShopStats {
 
 /** The newest offer in a chat is the live one; a new offer withdraws any still pending. */
 export type OfferStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN";
+
+export type MeetupStatus = "PROPOSED" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+
+/** Someone who chatted with the seller about a listing (GET /listings/:id/buyers): who it can be marked sold to. */
+export interface BuyerCandidate {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+  verified: boolean;
+  lastMessageAt: string;
+}
 
 /** One chat, from the signed-in user's side. */
 export interface ConversationSummary {
@@ -232,18 +249,23 @@ export interface Library {
 
 export type TopResult =
   | { kind: "listing"; listing: Listing }
+  | { kind: "product"; product: Product }
   | { kind: "shop"; shop: Storefront }
   | { kind: "seller"; user: PublicUser };
 
-export type SearchType = "all" | "listings" | "shops" | "sellers";
+export type SearchType = "all" | "listings" | "products" | "shops" | "sellers";
 
 export interface SearchResult {
   q: string;
   type: SearchType;
   topResult: TopResult | null;
   listings: Listing[];
+  /** Shop products, in stock first. */
+  products: Product[];
   shops: Storefront[];
   sellers: PublicUser[];
+  /** Nothing matched every word, so these are close spellings (likely a typo). */
+  closeMatches: boolean;
 }
 
 export interface RelatedListings {
