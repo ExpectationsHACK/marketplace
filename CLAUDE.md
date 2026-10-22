@@ -13,14 +13,15 @@ This file is how to work in the code without breaking any of them.
 
 ## Commands
 
-The app needs the Sokoni API running: the NestJS project in `../Monorepo Backend`, on port 4000. See its README for setup.
+The app needs the Sokoni API running: the NestJS project in `../Monorepo Backend`, on port 4000, with its Postgres (`npm run db:start` there). See its README for setup. The staff console is a separate app in `../Monorepo Admin` (port 3010).
 
 ```bash
 cp .env.example .env.local   # once: SOKONI_API_URL (defaults to http://localhost:4000)
 npm run dev      # Next dev server (Turbopack). In the Claude desktop app use the "sokoni-dev" preview config in .claude/launch.json
 npm run build    # Production build; must stay green. Every page renders per request, so the build never calls the API
 npm run lint     # ESLint (flat config)
-npm test         # Vitest: proxy.ts, the /api proxy, session and uploads routes, safeNext, same-site and IP helpers, CSV import, error scrubbing
+npm test         # Vitest: proxy.ts, the /api proxy, session and uploads routes, safeNext, same-site and IP helpers, CSV import, error scrubbing, translations
+node scripts/make-icons.mjs  # redraw public/icons from the logo mark (after changing it)
 npm run test:e2e # Playwright browser tests (e2e/): key flows plus axe accessibility scans; dev server + API, Edge locally
 npm run perf:pages # render time and shipped JS per key page, against `next start -p 3100`
 npx tsc --noEmit # Typecheck (run `npx next typegen` first on a fresh clone, for PageProps/RouteContext)
@@ -45,13 +46,16 @@ src/
   proxy.ts                  keeps sessions alive: refreshes the access token before it expires (Next 16's middleware)
   instrumentation.ts        server error tracking (Sentry, only with SENTRY_DSN); instrumentation-client.ts for the browser
   app/                      routes (App Router)
-    layout.tsx              the Spotify desktop shell, wrapped in SessionProvider (session loaded on the server)
+    layout.tsx              the Spotify desktop shell, wrapped in LocaleProvider, LowDataProvider and SessionProvider
+    manifest.ts             the installable app's manifest (icons in public/icons, service worker in public/sw.js)
     page.tsx + home-feed    home: server fetches listings/shops/categories; the client feed adds library shelves
     listing/[id]  product/[id]  s/[slug]  profile/[id]  listings/[category]  search   public, server-rendered from the API
+    listing/[id]/opengraph-image  product/[id]/…  s/[slug]/…   link previews (lib/og.tsx)
     saved  library  messages  notifications  post  onboarding  verify   signed in only (requireSession)
     dashboard/*             seller hub: overview, listings (+ [id] editor), storefront (editor, stats, CSV import,
                             WhatsApp number), messages
-    account/*               profile (name, email, photo), signed-in devices, blocked people
+    account/*               profile (name, email, photo), settings (language, notifications, low data, install,
+                            my data, delete account), signed-in devices, blocked people
     admin/*                 staff: verifications, reports, taken down, audit log, SMS usage (admins only)
     signin                  phone → one-time code → (new accounts) name
     api/[...path]/route.ts  the browser's proxy to the API: adds the session token from the httpOnly cookie
@@ -67,7 +71,11 @@ src/
     listing-view  product-view  storefront-view   entity pages for a listing, a product and a shop
     listing-card  product-card  shop-card  browse-tile  shelf      cards and shelves
     photo-picker  photo-gallery                   up to 8 photos when posting; strip + full-screen viewer
-    messages-inbox  chat-offers  chat-safety      the inbox; offers and quick replies; scam cautions and blocking
+    messages-inbox  chat-offers  chat-safety      the inbox; offers, quick replies, "sold to"; scam cautions and blocking
+    chat-meetup  mark-sold-dialog                 meet-up card and form; "who bought it?"
+    pwa/install             PwaSetup (registers the service worker) and InstallBanner/useInstall
+    language-picker         switches the language (cookie + account)
+    ui/photo                an uploaded photo; the thumbnail in low-data mode
     near-me  alerts  review-form  report-dialog  library-actions  whatsapp-button  wizard-frame  ...
   lib/
     types.ts                the API's response shapes (see Monorepo Backend/API.md)
@@ -85,9 +93,19 @@ src/
     shop-stats.ts           counts shop views and WhatsApp taps
     sentry.ts               error-report options and scrubbing
     safe-next.ts            safeNext(): same-site redirect targets only
+    pwa.ts                  the service worker, push on this device (enablePush, disablePush), forgetThisDevice()
+    i18n/                   messages.ts (en/fr/sw dictionaries, translate), server.ts (getLocale, getT), client.tsx (useT)
+    low-data*.ts(x)         low-data mode: server decision, provider + useLowData, the shared cookie name
+    photos.ts               thumbOf(), photoSrcSet() for uploaded photos
+    og.tsx                  link-preview images (ImageResponse)
     categories.ts  format.ts  placeholder.ts  toast-store.ts
 e2e/                        Playwright browser tests
+public/                     sw.js (service worker), offline.html, icons/
 ```
+
+### Constants for the server go in plain modules
+
+Anything a server module imports from a `"use client"` file arrives as a reference, not a value. Cookie names and other shared constants live in plain modules (`lib/low-data-shared.ts`, `lib/i18n/messages.ts`, `lib/photos.ts`); a bug once made low-data mode ignore its cookie this way.
 
 ### The data layer contract (important)
 
@@ -125,7 +143,9 @@ The reasoning is in `SYSTEM.md`, "Security".
    - Records store the returned `/uploads/<uuid>.webp` path. The API re-encodes every photo (upright, metadata stripped, 1600px WebP plus a 480px thumbnail).
    - ID documents go only through `uploadVerificationFile()` to private storage: never `POST /uploads`, never a URL in the page.
 8. **Privacy in the UI.** `phone` and `whatsappNumber` are optional by design: the API omits a buyer's number. Render WhatsApp actions only when a number is present.
-9. **Security headers live in `next.config.ts`.** Keep `X-Frame-Options`, CSP `frame-ancestors`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` on every page.
+9. **Security headers live in `next.config.ts`.** Keep `X-Frame-Options`, CSP `frame-ancestors`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` on every page, and `/sw.js` on `no-cache` with its own CSP.
+10. **The service worker caches public pages only.** Never add `/api`, `/auth` or a signed-in-only page to `public/sw.js`'s caches, and keep `forgetThisDevice()` before every sign-out (it removes push and saved pages). Bump `VERSION` in `sw.js` when its caching changes.
+11. **Push navigates to same-site paths only** (`safePath` in `sw.js`); the API sends paths, never URLs.
 
 ## Design rules you must not break
 
@@ -144,6 +164,8 @@ Full system in `DESIGN.md`. The rules people get wrong:
 13. **Say what it is.** Marketplace words, not music words: "Post an ad", "Sell", "Saved items", "Shops", "Chat". Cards are products (4:3, price first, bookmark save), shops are storefronts (square logo), never round "artist" portraits or play-style buttons.
 11. **Layouts inside `<main>` use container queries** (`@3xl/main:`, `@4xl/main:` …), never `md:`/`lg:`/`xl:`. The chat panel narrows the pane, so the viewport is the wrong ruler. Viewport breakpoints are only for shell visibility (`lg:hidden`, mobile nav).
 12. Base element styles live in `@layer base` and custom classes in `@layer components` in `globals.css`, so utilities can always override them. Don't add unlayered element rules.
+14. **Text goes through `t()`** in the shell, menus, search, account and settings (`useT()` in client components, `getT()` in server ones). New keys go in all three dictionaries in `lib/i18n/messages.ts` (English is the fallback). Mark French and Swahili as drafts until reviewed.
+15. **Uploaded photos render through `Photo`** (or `thumbOf()` where small), so low-data mode reaches them. Avatars, logos and photo strips always use the thumbnail.
 
 ## Content and honesty rules
 
@@ -164,7 +186,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 ## Roadmap hooks (not built yet)
 
 - **A live SMS account.** The API texts codes through Africa's Talking or Twilio once configured; a development API shows the code on screen.
-- **Postgres** instead of SQLite. (Object storage is built: the API stores uploads on disk or in any S3-compatible bucket, set by `STORAGE_DRIVER`.)
+- **Translations** for the rest of the app (post wizard, seller hub, chat, listing pages) and a native-speaker review of French and Swahili.
 - **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
 - **Plan billing.**
 

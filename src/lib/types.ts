@@ -333,7 +333,7 @@ export interface ReportedListing {
   firstReportedAt: string;
 }
 
-export type ModerationActionType = "TAKEDOWN" | "RESTORE" | "DISMISS_REPORTS" | "APPROVE_VERIFICATION" | "REJECT_VERIFICATION";
+export type ModerationActionType = "TAKEDOWN" | "RESTORE" | "DISMISS_REPORTS" | "APPROVE_VERIFICATION" | "REJECT_VERIFICATION" | "CHANGE_ROLE";
 
 export interface AuditEntry {
   id: string;

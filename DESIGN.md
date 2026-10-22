@@ -390,6 +390,7 @@ A shop's product, in the same entity grammar as a listing:
   - The photo is centered with `object-contain`, under a tabular "2 / 3" counter.
   - 48px black/60 circle buttons step back and forth; arrow keys do too, and Escape or the close button leaves.
   - The entity cover opens it at photo 1 (zoom-in cursor).
+- **Low-data mode:** every photo loads as its 480px thumbnail. In the viewer, an outline "Load full photo" pill on black/70 sits bottom-center until tapped, per photo. Avatars, logos, shop covers on cards and the strip always use the thumbnail.
 
 ### Chat Extras
 - **Offer card:** in the thread, in place of a bubble, aligned like one. A `surface-hi` 8px-radius card, 256px wide (224px in the panel).
@@ -403,6 +404,12 @@ A shop's product, in the same entity grammar as a listing:
 - **Scam caution:** under the other person's bubble, a white/7% note with a warning-amber shield, "Careful:" in bold and one plain sentence. It never hides the message.
 - **Blocked:** the composer is replaced by one centered subdued line saying why you can't reply.
 - **Earlier messages:** a small outline "Load earlier messages" pill centered at the top of the thread. It keeps your place, and disappears once the start of the chat is reached.
+- **Meet-up card:** like the offer card (288px, 240px in the panel). A calendar-clock glyph with "Suggested meeting" or "You suggested meeting", the time in bold (in the reader's own clock), and the place beside a map-pin glyph.
+  - The other person's suggestion shows a green "Accept" and an outline "Decline"; otherwise the status word and, while it's on, an outline "Cancel".
+  - A cancelled or declined time is struck through.
+  - While it's on, a subdued shield line: "Meet in a busy public place, in daylight. Bring someone along, and check the item before you pay."
+- **Meet-up form:** the chip "Suggest a meet-up" (calendar-clock glyph) turns the row into two fields, When (date and time, defaulting to tomorrow at noon) and Where ("a public place"), with a green "Suggest" and the same safety line.
+- **Sold to:** for the seller in a chat about a live listing, a chip "Sold to Amara" (tag glyph) asks in place: "Mark *title* sold to *name*?" with a green "Mark sold" and a ghost "Not yet".
 
 ### Near Me
 - An unselected chip with a locate glyph sits among the city chips. Tapping it asks the browser for a position once; the chip reads "Locating…" meanwhile.
@@ -423,11 +430,36 @@ A shop's product, in the same entity grammar as a listing:
   - A row of daily bars (a `tint-hi` track with a fg/70 fill), with the first date and "Today" under it.
 - **CSV import:** a `surface` panel. A ghost "Template" link and an outline "Choose CSV" pill lead to a ready/to-fix count, rows to fix listed by spreadsheet line, the ready rows with prices, and a green "Add N products".
 
+### Installable App
+- **Install banner** (home, above the title): a `surface` 8px panel with the 40px logo mark, "Add Sokoni to your home screen" in bold, one subdued line, and a green small "Install" pill; on iPhone and iPad, the Share-menu steps instead. A 32px close circle top-right ("Not now") hides it for 30 days.
+- **Icons:** the logo mark on black, from the vector (`scripts/make-icons.mjs`): 192 and 512, a maskable 512 with the mark inside the central 80%, a 180 Apple touch icon, and a white silhouette badge for Android's status bar.
+- **Offline page** (`public/offline.html`, self-contained): a `canvas` 8px panel on black with the mark, "You're offline" in 800 weight, one subdued sentence, a green "Try again" and an outline "Home feed".
+- **Notifications** use the 192 icon and the badge; their text is the API's (the person's language).
+
+### Link Previews
+1200x630, for WhatsApp and social shares: the first photo (or a seeded-color panel with the title's first letter) on the left, 560px (630 square for shops); on `canvas` to the right, the price in 64px (by currency code: "NGN 380,000"), the title, a subdued place line, and at the bottom the seller (trust ring gauge, name, "ID-verified seller" in verified blue) and the mark with "sokoni". No photos are fetched from anywhere but our own `/uploads`.
+
+### Settings and Languages
+- **Settings** (`/account/settings`): sections separated by hairlines, each a bold 1.25rem title with a subdued glyph and a one-line subdued hint, then its control.
+  - Language: the language picker. Notifications: a status line ("On for this device."), a green "Turn on" or outline "Turn off", and a ghost "Send a test"; blocked, unsupported and iPhone-not-installed each get one plain sentence instead. Low-data mode: three chips (Automatic, On, Off) as a radio group. Install. Your data: an outline "Download your data" pill.
+  - Delete your account: the hint says exactly what goes and what stays; a "Type DELETE to confirm" field and an outline pill in negative pink, enabled only once it reads DELETE.
+- **Language picker:** a languages glyph and a `surface` pill select listing each language in itself (English, Français, Kiswahili). In the footer next to the copyright, and in Settings.
+- Text keeps its length in mind: French runs about 20% longer, so nothing in the shell may depend on English widths.
+
+### Search Extras
+- **Close matches:** above results, one subdued line, "Nothing matched “iphnoe” exactly. Showing close matches."
+- **Shop products** get their own chip tab and a "Shop products" shelf of product cards; a product can be the top result, tagged "Shop product".
+
+### Reviews
+- **Verified purchase:** under the reviewer's name, a bold xs line with a shopping-bag glyph. Only the seller marking a sale to that buyer earns it.
+- A notification "marked sold to you" opens the seller's profile and scrolls the review form into view.
+
 ### Account and Staff Areas
-- **Account** (`/account/*`): the page title "Account" in 900 weight, then chip tabs (Profile, Signed-in devices, Blocked people), in a 3xl-wide column.
+- **Account** (`/account/*`): the page title "Account" in 900 weight, then chip tabs (Profile, Settings, Signed-in devices, Blocked people), in a 3xl-wide column.
   - Lists are `surface` panels with line dividers: a device glyph or avatar, a bold name, a subdued "last used" or "Blocked" line, and an outline action pill.
   - "This device" is a white/7% tag.
-- **Moderation** (`/admin/*`): the same pattern, titled "Moderation", with tabs for Verifications, Reports, Taken down, Audit log and (admins only) SMS.
+- **Moderation** (`/admin/*`): the same pattern, titled "Moderation", with tabs for Verifications, Reports, Taken down, Audit log and (admins only) SMS. The staff console (`../Monorepo Admin`) does the same jobs and more; its `DESIGN.md` says how it differs.
+- **"Who bought it?"** (seller hub, Mark as sold): a `menu` dialog listing the people who chatted about the listing as radio rows (avatar, name, rosette, "Last message …"), then "Someone else, or not through Sokoni", a subdued line on what naming the buyer does, and a green "Mark as sold".
 - **Destructive actions confirm in place, not in a dialog.** Delete becomes "Delete for good?" with an outline "Delete" in negative pink and a ghost "Keep". "Sign out everywhere" becomes a green "Yes, sign out everywhere" and a ghost "Cancel".
 
 ## Do's and Don'ts

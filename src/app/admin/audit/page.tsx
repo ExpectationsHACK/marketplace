@@ -10,6 +10,7 @@ const ACTION: Record<ModerationActionType, { label: string; tone: string }> = {
   DISMISS_REPORTS: { label: "Dismissed reports on", tone: "text-subdued" },
   APPROVE_VERIFICATION: { label: "Verified", tone: "text-accent" },
   REJECT_VERIFICATION: { label: "Rejected verification for", tone: "text-warning" },
+  CHANGE_ROLE: { label: "Changed the role of", tone: "text-verified" },
 };
 
 export default async function AuditPage() {

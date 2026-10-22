@@ -1,6 +1,6 @@
 # Sokoni — system overview (from the web app's side)
 
-Sokoni is two applications: this Next.js web app and the NestJS API in `../Monorepo Backend`. The API repo has its own `SYSTEM.md`, written from its side: modules, data model, configuration and production checklist. Read both for the whole picture; `PROJECT.md` has what's built, the decisions and the open items.
+Sokoni is three applications: this Next.js web app, the NestJS API in `../Monorepo Backend`, and the staff console in `../Monorepo Admin`. Each has its own `SYSTEM.md`; the API's covers modules, data model, configuration and the production checklist. `PROJECT.md` has what's built, the decisions and the open items.
 
 ```
  Browser ──HTTPS──▶ Web app (this repo, Next.js 16.4) ──HTTP, private network──▶ API (NestJS) ──▶ DB, files
@@ -9,18 +9,21 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
                       ├─ /api/* ........... proxy for the browser; adds Bearer from the cookie (app/api/[...path])
                       ├─ /auth/session .... sign in (sets the httpOnly cookies) / sign out (clears them, ends the session)
                       ├─ proxy.ts ......... runs first on every request; refreshes the session before it expires
-                      └─ /uploads/* ....... public photos and thumbnails, fetched from the API (app/uploads/[...path])
+                      ├─ /uploads/* ....... public photos and thumbnails, fetched from the API (app/uploads/[...path])
+                      ├─ /sw.js ........... the service worker: offline pages and photos, push notifications (public/)
+                      ├─ /manifest.webmanifest, /icons/*  the installable app (app/manifest.ts)
+                      └─ …/opengraph-image  link previews for listings, products and shops (lib/og.tsx)
 ```
 
 **The browser only ever talks to this app.** That one rule gives the system its shape:
 
 - **One origin, so no CORS.** The API needs no public address and can sit on a private network.
 - **The session token never reaches page scripts.** It lives in an httpOnly cookie that only this server reads.
-- **Everything the browser can do is visible in four places:** pages, `/api/*`, `/auth/session` and `/uploads/*`.
+- **Everything the browser can do is visible in a few places:** pages, `/api/*`, `/auth/session`, `/uploads/*`, and the service worker (`public/sw.js`), which only caches and shows notifications.
 
 ## How a page is made
 
-1. A request arrives. The root layout calls `getSessionOrNull()`, which fetches `/me`, `/me/storefront` and `/me/library` in parallel when a session cookie exists.
+1. A request arrives. The root layout calls `getSessionOrNull()`, which fetches `/me`, `/me/storefront` and `/me/library` in parallel when a session cookie exists. It also decides the language (`lib/i18n/server.ts`: the account's `locale`, else the `sokoni_locale` cookie, else `Accept-Language`) and low-data mode (`lib/low-data-server.ts`: the `sokoni_lite` cookie, else the `Save-Data` header), and hands both down through providers.
 2. The page's Server Component fetches what it shows with `api()` or `apiOrNull()`. Nothing is cached across requests, because listings sell and chats move. React `cache()` dedupes repeats within one render, for example between a page and its `generateMetadata`.
 3. HTML arrives personalised: your saved bookmarks are already filled and your own shop says "Edit shop". `SessionProvider` hands the session to Client Components.
 4. **Client-side reads are few on purpose:**
@@ -41,6 +44,11 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Offers, blocks, chat history | `lib/chat-store.ts`: offers and answers refetch the thread; "Load earlier messages" pages back 50 at a time and live refreshes keep the older pages |
 | Shop stats | The shop page records a view on load and a tap on its WhatsApp buttons (`lib/shop-stats.ts`, fire-and-forget); the owner reads them in the seller hub |
 | Verify identity | ID and selfie go straight to `POST /api/me/verification/id-document` and `/selfie` (private storage, no URL), then `/submit` |
+| Meet-ups, sold to a buyer | `lib/chat-store.ts` (`proposeMeetup`, `answerMeetup`); the chat's "Sold to …" chip and the seller hub's `MarkSoldDialog` call `POST /api/listings/:id/sold` |
+| Language | `LanguagePicker` sets the `sokoni_locale` cookie and, signed in, `PATCH /api/me { locale }`, then `router.refresh()` |
+| Low-data mode | Settings sets the `sokoni_lite` cookie (`on`, `off`, or removed for automatic), then `router.refresh()` |
+| Push on this device | `lib/pwa.ts`: permission, `pushManager.subscribe` with the key from `GET /api/push/config`, then `POST /api/me/push-subscriptions` |
+| Download my data, delete my account | `/api/me/export` as a download; `DELETE /api/me { confirm: "DELETE" }`, then sign-out and a full reload |
 
 ## Sessions
 
@@ -53,7 +61,22 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
    - Both are httpOnly and `SameSite=Lax`, and `Secure` in production (`lib/api/tokens.ts`).
    - **`src/proxy.ts` keeps the session alive:** when the access token is missing or has under a minute left and a refresh cookie exists, it trades it at `POST /auth/refresh` before the request runs, gives that request the new token, and sets both cookies. A refused refresh clears them; an unreachable API changes nothing.
 3. **A dead session is handled, not fatal.** When the API refuses a token (the account was deleted, the secret rotated), server fetches and the proxy retry signed out, pages still render, and the cookie is cleared.
-4. **Sign out:** `DELETE /auth/session` ends the session at the API (`POST /auth/logout`) and clears both cookies, then a full reload, so client stores (chats, library) can't keep the last person's data. `DELETE /auth/session?everywhere=1` signs out every device; `/account/devices` lists them and signs out one at a time.
+4. **Sign out:** first `forgetThisDevice()` (`lib/pwa.ts`) removes this browser's push subscription and its saved pages; then `DELETE /auth/session` ends the session at the API (`POST /auth/logout`) and clears both cookies, then a full reload, so client stores (chats, library) can't keep the last person's data. `DELETE /auth/session?everywhere=1` signs out every device (the API drops every push subscription too); `/account/devices` lists them and signs out one at a time.
+
+## The installable app (PWA)
+
+- **Manifest** (`app/manifest.ts`): name, icons (`public/icons`, drawn from the logo by `scripts/make-icons.mjs`, including a maskable one and a monochrome notification badge), shortcuts to post, messages and saved.
+- **Service worker** (`public/sw.js`, registered by `PwaSetup` in the root layout, served with `no-cache` and its own CSP):
+  - `/_next/static` and icons: cache first. Photos under `/uploads`: stale-while-revalidate, the newest 200. Public pages (home, listings, products, shops, profiles, categories): network first, the last 40 kept for offline. Never `/api`, `/auth`, or personal pages; never React Server Component fetches.
+  - Offline and not saved: `public/offline.html`, a self-contained page.
+  - Push: shows the notification unless a Sokoni window is focused, and a tap focuses or opens the app at the push's `href` (same-site paths only). A rotated subscription is re-registered.
+  - In development (`/sw.js?dev=1`) it only handles push, so caching never fights hot reload.
+- **Install prompt:** `InstallBanner` on the home feed (Chrome, Edge, Samsung Internet's `beforeinstallprompt`; Safari's Share-menu steps on iPhone and iPad), hidden for 30 days after "Not now"; also in Settings.
+- **Push on iPhone and iPad** works only for Sokoni added to the Home Screen; Settings says so.
+
+## Link previews
+
+`app/listing/[id]/opengraph-image.tsx`, `product/[id]` and `s/[slug]` render a 1200x630 PNG per request with `ImageResponse` (`lib/og.tsx`): the first photo (fetched from the API and converted with sharp, since the renderer can't read WebP) or a colour panel, the price by currency code (the built-in font has no ₦), the title, place, and the seller with their trust ring. `metadataBase` comes from `SITE_URL`, so the `og:image` URLs are absolute.
 
 ## Security (web app side)
 
@@ -68,6 +91,9 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Personal data in error reports | Sentry loads only with a DSN; reports drop cookies, headers, bodies and query strings, and mask phone numbers (`lib/sentry.ts`) |
 | XSS | React escaping everywhere; no `dangerouslySetInnerHTML` except two static inline scripts in the layout; WhatsApp links built from digits only |
 | Rate limits | The client's IP is forwarded (`X-Forwarded-For`, last hop) so the API limits each visitor |
+| A push opening another site | The service worker only navigates to same-site paths |
+| The service worker caching personal data | Only public pages are cached, never API responses; sign-out clears the page and photo caches. Pages carry the signed-in shell, so on a shared device, sign out |
+| Settings in cookies | `sokoni_locale` and `sokoni_lite` are plain preferences (not httpOnly, no personal data) |
 
 **Still to do:**
 
@@ -80,13 +106,14 @@ Sokoni is two applications: this Next.js web app and the NestJS API in `../Monor
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SOKONI_API_URL` | `http://localhost:4000` | Read by this server only (no `NEXT_PUBLIC_`). In production, the API's private address |
+| `SITE_URL` | `http://localhost:3000` | This app's public address, for absolute link-preview URLs |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | unset | Server and browser error tracking (`src/instrumentation.ts`, `src/instrumentation-client.ts`). Without them, Sentry's code is never loaded. Reports are scrubbed in `src/lib/sentry.ts` |
 
 ## Tests and checks
 
-- `npm test` runs Vitest on the security-critical code: `proxy.ts` (session refresh), the `/api` proxy, the session route, the uploads route, `safeNext`, `fromThisSite`, `clientIp`, error mapping and report scrubbing, plus the CSV import parser.
+- `npm test` runs Vitest on the security-critical code: `proxy.ts` (session refresh), the `/api` proxy, the session route, the uploads route, `safeNext`, `fromThisSite`, `clientIp`, error mapping and report scrubbing, plus the CSV import parser, translations and photo URLs.
 - `npx tsc --noEmit`, `npm run lint` and `npm run build` must stay green.
-- `npm run test:e2e` runs Playwright browser tests (`e2e/`): browse and open a listing, a 375px phone check, sign up → post an ad → see it live → sign out, and open a shop's product page; plus axe accessibility scans (WCAG 2.1 A and AA) of the eight busiest signed-out pages and eight signed-in ones (seller hub, messages, posting, notifications, saved, account, shop setup), which fail on any serious or critical problem. Locally they reuse your running dev server and API, in the installed Edge (with longer waits, since the dev server compiles pages on first visit); each run signs up a fresh test number and takes its listing down again.
+- `npm run test:e2e` runs Playwright browser tests (`e2e/`): browse and open a listing, a 375px phone check, sign up → post an ad → see it live → sign out, and open a shop's product page; plus axe accessibility scans (WCAG 2.1 A and AA) of the eight busiest signed-out pages and nine signed-in ones (seller hub, messages, posting, notifications, saved, account, settings, shop setup), which fail on any serious or critical problem. Locally they reuse your running dev server and API, in the installed Edge (with longer waits, since the dev server compiles pages on first visit); each run signs up a fresh test number and takes its listing down again.
 - **CI** (`.github/workflows/ci.yml`) runs the checks above on every push and PR, then the browser tests against a freshly seeded API checked out from `ExpectationsHACK/marketplace-backend` (add a `BACKEND_REPO_TOKEN` secret if that repository is private). **Dependabot** opens weekly, grouped update PRs.
 - `npm run perf:pages` measures server render time and shipped JavaScript per key page against a production build (`next start -p 3100`). On 2026-10-18: pages render in 30–100 ms against a local API, and ship about 206 KB of gzipped JavaScript, mostly React and Next (Sentry's SDK only loads when a DSN is set).
 - UI changes are verified in the browser against a running API (see `CLAUDE.md`, "Verifying UI changes").
