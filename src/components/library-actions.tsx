@@ -5,6 +5,8 @@ import { Bookmark, Share } from "lucide-react";
 import type { Listing, RecentEntry, Storefront } from "@/lib/types";
 import { isFollowing, isSaved, useLibrary, useLibraryActions, useSession } from "@/lib/session";
 import { toast } from "@/lib/toast-store";
+import { useT } from "@/lib/i18n/client";
+import { isLocale, translate } from "@/lib/i18n/messages";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 
 /**
@@ -18,13 +20,14 @@ export function SaveButton({ listing, variant = "icon" }: { listing: Listing; va
   const library = useLibrary();
   const { toggleSaved } = useLibraryActions();
   const saved = isSaved(library, listing.id);
-  const label = saved ? `Remove ${listing.title} from saved items` : `Save ${listing.title}`;
+  const t = useT();
+  const label = saved ? t("save.remove", { title: listing.title }) : t("save.add", { title: listing.title });
 
   async function onClick(event: React.MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
     const next = await toggleSaved(listing);
-    if (next !== null) toast(next ? "Saved — find it under Saved items" : "Removed from saved items");
+    if (next !== null) toast(next ? t("save.done") : t("save.undone"));
   }
 
   if (variant === "corner") {
@@ -34,7 +37,7 @@ export function SaveButton({ listing, variant = "icon" }: { listing: Listing; va
         onClick={onClick}
         aria-label={label}
         aria-pressed={saved}
-        title={saved ? "Saved" : "Save"}
+        title={saved ? t("action.saved") : t("action.save")}
         className={`relative z-10 flex size-9 items-center justify-center rounded-full backdrop-blur-sm transition-[transform,background-color] duration-100 hover:scale-[1.06] active:scale-100 ${
           saved ? "bg-accent text-on-accent" : "bg-black/60 text-fg hover:bg-black/80"
         }`}
@@ -65,6 +68,7 @@ export function SaveButton({ listing, variant = "icon" }: { listing: Listing; va
 
 /** Follow a shop: the outline Follow / Following pill. */
 export function FollowButton({ storefront }: { storefront: Storefront }) {
+  const t = useT();
   const { me } = useSession();
   const library = useLibrary();
   const { toggleFollowing } = useLibraryActions();
@@ -76,18 +80,19 @@ export function FollowButton({ storefront }: { storefront: Storefront }) {
     event.preventDefault();
     event.stopPropagation();
     const next = await toggleFollowing(storefront);
-    if (next !== null) toast(next ? `Following ${storefront.name}` : `Unfollowed ${storefront.name}`);
+    if (next !== null) toast(next ? t("follow.done", { name: storefront.name }) : t("follow.undone", { name: storefront.name }));
   }
 
   return (
     <button type="button" onClick={onClick} aria-pressed={following} className={buttonStyles("outline", "sm", "min-w-[6.5rem]")}>
-      {following ? "Following" : "Follow"}
+      {following ? t("action.following") : t("action.follow")}
     </button>
   );
 }
 
 /** Copies the canonical URL (or opens the native share sheet on touch devices). */
 export function ShareButton({ path, title }: { path: string; title: string }) {
+  const t = useT();
   async function onClick() {
     const url = `${window.location.origin}${path}`;
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
@@ -100,24 +105,27 @@ export function ShareButton({ path, title }: { path: string; title: string }) {
     }
     try {
       await navigator.clipboard.writeText(url);
-      toast("Link copied to clipboard");
+      toast(t("share.copied"));
     } catch {
-      toast("Couldn't copy the link — copy it from the address bar");
+      toast(t("share.failed"));
     }
   }
   return (
-    <button type="button" onClick={onClick} aria-label={`Share ${title}`} className={iconButtonStyles("md")}>
+    <button type="button" onClick={onClick} aria-label={t("share.label", { title })} className={iconButtonStyles("md")}>
       <Share className="size-6" strokeWidth={1.75} aria-hidden />
     </button>
   );
 }
 
-export async function copyText(text: string, success = "Link copied to clipboard") {
+/** Copies to the clipboard and says so, in the page's language (not a component, so it reads <html lang>). */
+export async function copyText(text: string, success?: string) {
+  const lang = document.documentElement.lang;
+  const locale = isLocale(lang) ? lang : "en";
   try {
     await navigator.clipboard.writeText(text);
-    toast(success);
+    toast(success ?? translate(locale, "share.copied"));
   } catch {
-    toast("Couldn't copy — select and copy it manually");
+    toast(translate(locale, "share.copyFailed"));
   }
 }
 

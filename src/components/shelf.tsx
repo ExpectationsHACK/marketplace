@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/lib/i18n/client";
 import type { ReactNode } from "react";
 
 /**
@@ -21,6 +24,7 @@ export function Shelf({
   wrap?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <section data-kind={kind} className="mb-8">
       <div className="mb-2 flex items-end justify-between gap-4">
@@ -38,7 +42,7 @@ export function Shelf({
         </div>
         {href && (
           <Link href={href} className="shrink-0 pb-1 text-sm font-bold text-subdued transition-colors hover:text-fg hover:underline">
-            Show all
+            {t("action.seeAll")}
           </Link>
         )}
       </div>

@@ -1,10 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import type { Product } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { Cover } from "@/components/ui/cover";
 
 /** A shop product in a shelf: 4:3 cover, price first, one stretched link. */
 export function ProductCard({ product }: { product: Product }) {
+  const f = useFormat();
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
       <Cover
@@ -16,7 +19,7 @@ export function ProductCard({ product }: { product: Product }) {
         rounded="rounded-md"
         decorative
       />
-      <p className="tabular font-bold text-fg">{formatPrice(product.price, product.currency)}</p>
+      <p className="tabular font-bold text-fg">{f.price(product.price, product.currency)}</p>
       <h3 className="mt-0.5 line-clamp-2 text-sm text-fg">
         <Link
           href={`/product/${product.id}`}
@@ -25,7 +28,7 @@ export function ProductCard({ product }: { product: Product }) {
           {product.title}
         </Link>
       </h3>
-      <p className="mt-0.5 truncate text-sm text-subdued">{product.inStock ? product.category : "Out of stock"}</p>
+      <p className="mt-0.5 truncate text-sm text-subdued">{product.inStock ? product.category : f.t("product.outOfStock")}</p>
     </article>
   );
 }

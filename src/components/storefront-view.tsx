@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Ellipsis, Link2, Pencil, User } from "lucide-react";
 import type { Listing, Product, PublicUser, Storefront } from "@/lib/types";
-import { formatPrice, trustLabel } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { useSession } from "@/lib/session";
 import { recordShopEvent } from "@/lib/shop-stats";
 import { seedColor } from "@/lib/placeholder";
@@ -21,10 +22,10 @@ import { ListingCard } from "@/components/listing-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { FollowButton, RecordView, ShareButton, copyText } from "@/components/library-actions";
 
-const planLabel: Record<Storefront["plan"], string> = {
-  FREE: "Free plan",
-  PRO: "Pro shop",
-  BUSINESS: "Business shop",
+const planLabel: Record<Storefront["plan"], MessageKey> = {
+  FREE: "shop.planFREE",
+  PRO: "shop.planPRO",
+  BUSINESS: "shop.planBUSINESS",
 };
 
 const CATALOG_PREVIEW = 5;
@@ -78,6 +79,8 @@ export function StorefrontView({
   oneOffListings: Listing[];
 }) {
   const { me } = useSession();
+  const f = useFormat();
+  const { t } = f;
   const [showAll, setShowAll] = useState(false);
   const isMine = storefront.ownerId === me?.id;
   const tap = () => recordShopEvent(storefront.id, "WHATSAPP_TAP");
@@ -98,7 +101,7 @@ export function StorefrontView({
         color={seedColor(storefront.id)}
         art={<ShopBanner storefront={storefront} catalog={catalog} />}
         title={storefront.name}
-        titleAdornment={storefront.isVerified ? <VerifiedBadge size={48} label="Verified shop" /> : undefined}
+        titleAdornment={storefront.isVerified ? <VerifiedBadge size={48} label={t("verified.shop")} /> : undefined}
         meta={
           <>
             {storefront.logoUrl && <ShopLogo shop={storefront} size={28} className="mr-1" />}
@@ -106,18 +109,18 @@ export function StorefrontView({
               <>
                 <Link href={`/profile/${owner.id}`} className="inline-flex items-center gap-1.5 font-bold hover:underline">
                   <TrustRing score={owner.trustScore} verified={owner.verified} size={18} stroke={2.5} />
-                  {trustLabel(owner.trustScore).label} · {owner.trustScore}
+                  {f.trust(owner.trustScore).label} · {owner.trustScore}
                 </Link>
                 <Dot />
               </>
             )}
             {storefront.isVerified && (
               <>
-                <span>Verified</span>
+                <span>{t("shop.verified")}</span>
                 <Dot />
               </>
             )}
-            <span className="tabular">{storefront.followers.toLocaleString("en-US")} followers</span>
+            <span className="tabular">{t("shop.followers", { count: f.number(storefront.followers) })}</span>
             <Dot />
             <span>{storefront.category}</span>
             <Dot />
@@ -129,8 +132,8 @@ export function StorefrontView({
             <WhatsAppButton
               number={storefront.whatsappNumber}
               size="sm"
-              label="Order"
-              message={`Hi ${storefront.name}, I found your shop on Sokoni and I'd like to order.`}
+              label={t("product.orderShort")}
+              message={t("wa.shop", { shop: storefront.name })}
               onClick={tap}
             />
           ) : undefined
@@ -140,7 +143,7 @@ export function StorefrontView({
             {isMine ? (
               <Link href="/dashboard/storefront" className={buttonStyles("primary", "lg")}>
                 <Pencil className="-ml-1 size-5" aria-hidden />
-                Edit shop
+                {t("shop.edit")}
               </Link>
             ) : (
               storefront.whatsappNumber && (
@@ -148,8 +151,8 @@ export function StorefrontView({
                   number={storefront.whatsappNumber}
                   size="lg"
                   className="w-full sm:w-auto"
-                  label="Order on WhatsApp"
-                  message={`Hi ${storefront.name}, I found your shop on Sokoni and I'd like to order.`}
+                  label={t("product.order")}
+                  message={t("wa.shop", { shop: storefront.name })}
                   onClick={tap}
                 />
               )
@@ -158,13 +161,13 @@ export function StorefrontView({
               {!isMine && <FollowButton storefront={storefront} />}
               <ShareButton path={shopPath} title={storefront.name} />
               <Menu
-                label={`More options for ${storefront.name}`}
+                label={t("item.moreOptions", { title: storefront.name })}
                 align="start"
                 buttonClassName={iconButtonStyles("md")}
                 trigger={<Ellipsis className="size-7" aria-hidden />}
                 items={[
-                  { label: "Copy shop link", icon: Link2, onSelect: () => copyText(`${window.location.origin}${shopPath}`) },
-                  ...(owner ? [{ label: "Go to owner profile", icon: User, href: `/profile/${owner.id}` }] : []),
+                  { label: t("shop.copyLink"), icon: Link2, onSelect: () => copyText(`${window.location.origin}${shopPath}`) },
+                  ...(owner ? [{ label: t("shop.goToOwner"), icon: User, href: `/profile/${owner.id}` }] : []),
                 ]}
               />
             </div>
@@ -174,19 +177,19 @@ export function StorefrontView({
         <div className={pagePad}>
           <section aria-labelledby="catalog-heading" className="mb-10">
             <h2 id="catalog-heading" className="text-2xl font-bold tracking-[-0.02em]">
-              Catalog
+              {t("shop.catalog")}
             </h2>
             {catalog.length === 0 ? (
               <p className="mt-4 text-subdued">
                 {isMine ? (
                   <>
-                    Your catalog is empty.{" "}
+                    {t("shop.emptyMine")}{" "}
                     <Link href="/post?mode=product" className="font-bold text-fg hover:underline">
-                      Add your first product
+                      {t("shop.addFirst")}
                     </Link>
                   </>
                 ) : (
-                  "No products listed yet."
+                  t("shop.empty")
                 )}
               </p>
             ) : (
@@ -195,8 +198,8 @@ export function StorefrontView({
                   aria-hidden
                   className="mt-4 hidden max-w-4xl grid-cols-[minmax(0,1fr)_7rem_7rem] gap-4 border-b border-line px-4 pb-2 text-sm text-subdued sm:grid"
                 >
-                  <span>Product</span>
-                  <span className="text-right">Price</span>
+                  <span>{t("shop.product")}</span>
+                  <span className="text-right">{t("item.price")}</span>
                   <span />
                 </div>
                 <ul className="mt-2 max-w-4xl sm:mt-3">
@@ -218,13 +221,13 @@ export function StorefrontView({
                             </Link>
                           </p>
                           <p className="truncate text-sm text-subdued">
-                            <span className="tabular text-fg sm:hidden">{formatPrice(product.price, product.currency)} · </span>
-                            {product.inStock ? product.description : "Out of stock"}
+                            <span className="tabular text-fg sm:hidden">{f.price(product.price, product.currency)} · </span>
+                            {product.inStock ? product.description : t("product.outOfStock")}
                           </p>
                         </div>
                       </div>
                       <span className="tabular hidden text-right text-subdued sm:block">
-                        {formatPrice(product.price, product.currency)}
+                        {f.price(product.price, product.currency)}
                       </span>
                       {!isMine && storefront.whatsappNumber ? (
                         <WhatsAppButton
@@ -232,17 +235,17 @@ export function StorefrontView({
                           variant="outline"
                           size="sm"
                           className="relative z-10 justify-self-end"
-                          label={product.inStock ? "Order" : "Restock?"}
+                          label={product.inStock ? t("product.orderShort") : t("product.restockShort")}
                           onClick={tap}
                           message={
                             product.inStock
-                              ? `Hi ${storefront.name}, I'd like to order "${product.title}" (${formatPrice(product.price, product.currency)}) from your Sokoni shop.`
-                              : `Hi ${storefront.name}, will "${product.title}" be back in stock soon?`
+                              ? t("wa.order", { shop: storefront.name, title: product.title, price: f.price(product.price, product.currency) })
+                              : t("wa.restock", { shop: storefront.name, title: product.title })
                           }
                         />
                       ) : (
                         <span className={`justify-self-end text-sm ${product.inStock ? "text-subdued" : "text-warning"}`}>
-                          {product.inStock ? "In stock" : "Out of stock"}
+                          {product.inStock ? t("product.inStock") : t("product.outOfStock")}
                         </span>
                       )}
                     </li>
@@ -254,7 +257,7 @@ export function StorefrontView({
                     onClick={() => setShowAll((s) => !s)}
                     className="mt-3 px-4 text-sm font-bold text-subdued transition-colors hover:text-fg"
                   >
-                    {showAll ? "Show less" : `See all ${catalog.length} products`}
+                    {showAll ? t("shop.showLess") : t("shop.seeAll", { count: catalog.length })}
                   </button>
                 )}
               </>
@@ -263,35 +266,35 @@ export function StorefrontView({
 
           <section aria-labelledby="about-shop" className="mb-10">
             <h2 id="about-shop" className="text-2xl font-bold tracking-[-0.02em]">
-              About
+              {t("shop.about")}
             </h2>
             <div className="mt-4 grid max-w-4xl grid-cols-1 overflow-hidden rounded-lg bg-surface @3xl/main:grid-cols-[minmax(0,1fr)_16rem]">
               <div className="p-6">
                 <p className="tabular text-lg font-bold text-fg">
-                  {storefront.followers.toLocaleString("en-US")} followers
+                  {t("shop.followers", { count: f.number(storefront.followers) })}
                 </p>
-                <p className="mt-3 max-w-[60ch] leading-relaxed text-subdued">{storefront.bio || "This shop hasn't written a bio yet."}</p>
+                <p className="mt-3 max-w-[60ch] leading-relaxed text-subdued">{storefront.bio || t("shop.noBio")}</p>
                 <button
                   type="button"
                   onClick={() => copyText(`${window.location.origin}${shopPath}`)}
                   className="mt-5 rounded-full bg-tint px-3 py-1.5 text-sm text-subdued transition-colors hover:bg-tint-hi hover:text-fg"
                 >
                   sokoni.africa{shopPath}
-                  <span className="sr-only"> — copy link</span>
+                  <span className="sr-only"> — {t("shop.copyLinkSr")}</span>
                 </button>
               </div>
               <dl className="grid grid-cols-2 gap-px bg-line @3xl/main:grid-cols-1">
                 <div className="bg-surface px-6 py-4">
-                  <dt className="text-sm text-subdued">Response rate</dt>
+                  <dt className="text-sm text-subdued">{t("shop.responseRate")}</dt>
                   <dd className="tabular mt-1 text-xl font-bold">{storefront.responseRate !== undefined ? `${storefront.responseRate}%` : "—"}</dd>
                 </div>
                 <div className="bg-surface px-6 py-4">
-                  <dt className="text-sm text-subdued">Plan</dt>
-                  <dd className="mt-1 text-xl font-bold">{planLabel[storefront.plan]}</dd>
+                  <dt className="text-sm text-subdued">{t("shop.plan")}</dt>
+                  <dd className="mt-1 text-xl font-bold">{t(planLabel[storefront.plan])}</dd>
                 </div>
                 {owner && (
                   <div className="col-span-2 bg-surface px-6 py-4 @3xl/main:col-span-1">
-                    <dt className="text-sm text-subdued">Run by</dt>
+                    <dt className="text-sm text-subdued">{t("shop.runBy")}</dt>
                     <dd className="mt-2">
                       <Link href={`/profile/${owner.id}`} className="group flex items-center gap-3">
                         <TrustRing score={owner.trustScore} verified={owner.verified} size={40} />
@@ -305,7 +308,7 @@ export function StorefrontView({
           </section>
 
           {oneOffListings.length > 0 && owner && (
-            <Shelf title={`Also posted by ${firstName}`} href={`/profile/${owner.id}`}>
+            <Shelf title={t("shop.alsoPosted", { name: firstName ?? "" })} href={`/profile/${owner.id}`}>
               {oneOffListings.map((listing) => (
                 <ListingCard key={listing.id} listing={listing} />
               ))}

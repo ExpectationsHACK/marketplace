@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { Category } from "@/lib/types";
 import { categoryMeta } from "@/lib/categories";
+import { useFormat } from "@/lib/i18n/client";
 import { seedColor } from "@/lib/placeholder";
 import { Cover } from "@/components/ui/cover";
 
@@ -11,6 +14,8 @@ import { Cover } from "@/components/ui/cover";
  */
 export function BrowseTile({ category, count }: { category: Category; count?: number }) {
   const meta = categoryMeta[category];
+  const f = useFormat();
+  const label = f.category(category);
   let artColor = seedColor(`${category}-art`);
   if (artColor === meta.color) artColor = seedColor(`${category}-alt`);
   return (
@@ -20,16 +25,16 @@ export function BrowseTile({ category, count }: { category: Category; count?: nu
       style={{ backgroundColor: meta.color }}
     >
       <span className="relative z-10 block max-w-[62%] text-2xl font-extrabold leading-tight tracking-[-0.02em] text-white [text-wrap:balance]">
-        {meta.label}
+        {label}
       </span>
       {count !== undefined && (
         <span className="relative z-10 mt-1 block text-sm font-semibold text-white/85">
-          {count} {count === 1 ? "listing" : "listings"}
+          {f.t(count === 1 ? "browse.listing" : "browse.listings", { count: f.number(count) })}
         </span>
       )}
       <Cover
         seed={category}
-        title={meta.label}
+        title={label}
         category={category}
         color={artColor}
         decorative

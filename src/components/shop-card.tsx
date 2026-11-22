@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { Store } from "lucide-react";
 import type { Storefront } from "@/lib/types";
@@ -6,6 +8,7 @@ import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ShopLogo } from "@/components/ui/cover";
 import { thumbOf } from "@/lib/photos";
 import { FollowButton } from "@/components/library-actions";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * A storefront card: a shopfront band in the shop's color with its square
@@ -13,6 +16,7 @@ import { FollowButton } from "@/components/library-actions";
  * logo, never a round portrait: this is a business, not a person.
  */
 export function ShopCard({ storefront }: { storefront: Storefront }) {
+  const t = useT();
   const color = seedColor(storefront.id);
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
@@ -23,7 +27,7 @@ export function ShopCard({ storefront }: { storefront: Storefront }) {
       >
         <span className="absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-fg">
           <Store className="size-3.5" />
-          Shop
+          {t("shop.label")}
         </span>
         {storefront.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
@@ -47,7 +51,7 @@ export function ShopCard({ storefront }: { storefront: Storefront }) {
         >
           {storefront.name}
         </Link>
-        {storefront.isVerified && <VerifiedBadge size={16} label="Verified shop" />}
+        {storefront.isVerified && <VerifiedBadge size={16} label={t("verified.shop")} />}
       </h3>
       <p className="mt-0.5 truncate text-sm text-subdued">
         {storefront.category} · {storefront.city.split(",")[0]}

@@ -1,4 +1,6 @@
-import { trustLabel } from "@/lib/format";
+"use client";
+
+import { useFormat } from "@/lib/i18n/client";
 
 // Sokoni's signature element: a seller's 0–100 trust score drawn as a ring.
 // Green when highly trusted, amber while trust is building, gray when new.
@@ -21,7 +23,9 @@ export function TrustRing({
   showLabel?: boolean;
   stroke?: number;
 }) {
-  const { label, tone } = trustLabel(score);
+  const f = useFormat();
+  const { t } = f;
+  const { label, tone } = f.trust(score);
   const width = stroke ?? Math.max(2, size * 0.08);
   const radius = (size - width) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -33,7 +37,7 @@ export function TrustRing({
     <span
       className="inline-flex items-center gap-3"
       role="img"
-      aria-label={`Trust score ${score} out of 100, ${label}${verified ? ", identity verified" : ""}`}
+      aria-label={t("ring.label", { score, label }) + (verified ? t("ring.verified") : "")}
     >
       <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90" aria-hidden>

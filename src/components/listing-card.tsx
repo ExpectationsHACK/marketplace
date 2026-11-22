@@ -1,17 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import type { Listing } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { Cover } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { SaveButton } from "@/components/library-actions";
-
-const statusLabel: Partial<Record<Listing["status"], string>> = {
-  SOLD: "Sold",
-  EXPIRED: "Expired",
-  REMOVED: "Removed",
-};
 
 /**
  * A marketplace card on Spotify's card chassis (borderless, white/7% on
@@ -21,8 +17,10 @@ const statusLabel: Partial<Record<Listing["status"], string>> = {
  * sits above it so no interactive elements nest.
  */
 export function ListingCard({ listing }: { listing: Listing }) {
+  const f = useFormat();
+  const { t } = f;
   const { seller } = listing;
-  const status = statusLabel[listing.status];
+  const status = listing.status === "ACTIVE" ? undefined : f.status(listing.status);
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
       <div className="relative mb-3">
@@ -37,14 +35,14 @@ export function ListingCard({ listing }: { listing: Listing }) {
         />
         {(listing.featured || status) && (
           <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-fg backdrop-blur-sm">
-            {status ?? "Featured"}
+            {status ?? t("item.featured")}
           </span>
         )}
         <div className="absolute right-2 top-2">
           <SaveButton listing={listing} variant="corner" />
         </div>
       </div>
-      <p className="tabular text-lg font-bold leading-tight text-fg">{formatPrice(listing.price, listing.currency)}</p>
+      <p className="tabular text-lg font-bold leading-tight text-fg">{f.price(listing.price, listing.currency)}</p>
       <h3 className="mt-0.5 line-clamp-2 leading-snug text-fg">
         <Link
           href={`/listing/${listing.id}`}
@@ -58,14 +56,14 @@ export function ListingCard({ listing }: { listing: Listing }) {
         <span className="truncate">
           {listing.location.city}
           {listing.distanceKm !== undefined && (
-            <span className="tabular"> · {listing.distanceKm < 1 ? "under 1 km" : `${Math.round(listing.distanceKm)} km`} away</span>
+            <span className="tabular"> · {listing.distanceKm < 1 ? t("item.under1km") : t("item.kmAway", { km: Math.round(listing.distanceKm) })}</span>
           )}
         </span>
       </p>
       <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-subdued">
         <TrustRing score={seller.trustScore} verified={seller.verified} size={14} stroke={2.5} />
         <span className="truncate">{seller.name}</span>
-        {seller.verified && <VerifiedBadge size={14} label="Verified seller" />}
+        {seller.verified && <VerifiedBadge size={14} label={t("verified.seller")} />}
       </p>
     </article>
   );

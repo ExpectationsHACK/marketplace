@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { fromAcceptLanguage, isLocale, LOCALE_COOKIE, translate, type Locale, type MessageKey } from "./messages";
+import { formatters } from "./format";
 
 /**
  * The visitor's language: their account setting when signed in (pass it in), then their
@@ -18,4 +19,9 @@ export async function getLocale(accountLocale?: string | null): Promise<Locale> 
 export async function getT(accountLocale?: string | null) {
   const locale = await getLocale(accountLocale);
   return (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+}
+
+/** `t` plus prices, times, categories and trust labels, for Server Components. */
+export async function getFormat(accountLocale?: string | null) {
+  return formatters(await getLocale(accountLocale));
 }

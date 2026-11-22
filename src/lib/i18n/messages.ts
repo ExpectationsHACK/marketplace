@@ -5,6 +5,8 @@
 // speakers before launch in those markets (PROJECT.md, "Open items").
 // Keep marketplace words (DESIGN.md, "Say what it is").
 
+import { AREAS } from "./dict";
+
 export const LOCALES = ["en", "fr", "sw"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const LOCALE_COOKIE = "sokoni_locale";
@@ -111,10 +113,9 @@ const en = {
   "footer.fictional": "All people, shops and listings here are fictional demo data.",
 };
 
-export type MessageKey = keyof typeof en;
-type Dictionary = Partial<Record<MessageKey, string>>;
+type CoreDictionary = Partial<Record<keyof typeof en, string>>;
 
-const fr: Dictionary = {
+const fr: CoreDictionary = {
   "nav.home": "Accueil",
   "nav.search": "Recherche",
   "nav.saved": "Enregistrés",
@@ -209,7 +210,7 @@ const fr: Dictionary = {
   "footer.fictional": "Toutes les personnes, boutiques et annonces ici sont des données de démonstration fictives.",
 };
 
-const sw: Dictionary = {
+const sw: CoreDictionary = {
   "nav.home": "Nyumbani",
   "nav.search": "Tafuta",
   "nav.saved": "Vilivyohifadhiwa",
@@ -304,7 +305,16 @@ const sw: Dictionary = {
   "footer.fictional": "Watu, maduka na matangazo yote hapa ni data ya maonyesho ya kubuni.",
 };
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, fr, sw };
+/** The shell's strings (above) plus every area's (lib/i18n/dict/). */
+const ALL_EN = { ...en, ...AREAS.en };
+export type MessageKey = keyof typeof ALL_EN;
+type Dictionary = Partial<Record<MessageKey, string>>;
+
+const DICTIONARIES: Record<Locale, Dictionary> = {
+  en: ALL_EN,
+  fr: { ...fr, ...AREAS.fr },
+  sw: { ...sw, ...AREAS.sw },
+};
 
 export function isLocale(value: string | null | undefined): value is Locale {
   return (LOCALES as readonly string[]).includes(value ?? "");
@@ -312,7 +322,7 @@ export function isLocale(value: string | null | undefined): value is Locale {
 
 /** The text for `key` in `locale` (English if missing), with {placeholders} filled in. */
 export function translate(locale: Locale, key: MessageKey, vars: Record<string, string | number> = {}): string {
-  const template = DICTIONARIES[locale][key] ?? en[key];
+  const template = DICTIONARIES[locale][key] ?? ALL_EN[key];
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }
 

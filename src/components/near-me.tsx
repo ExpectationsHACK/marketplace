@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocateFixed, X } from "lucide-react";
 import { toast } from "@/lib/toast-store";
+import { useT } from "@/lib/i18n/client";
 import { chipStyles } from "@/components/ui/button";
 
 /**
@@ -13,6 +14,7 @@ import { chipStyles } from "@/components/ui/button";
  */
 export function NearMeChip({ active, hrefFor }: { active: boolean; hrefFor: (near: { lat: number; lng: number } | null) => string }) {
   const router = useRouter();
+  const t = useT();
   const [locating, setLocating] = useState(false);
 
   if (active) {
@@ -20,13 +22,13 @@ export function NearMeChip({ active, hrefFor }: { active: boolean; hrefFor: (nea
       <button type="button" onClick={() => router.replace(hrefFor(null), { scroll: false })} aria-pressed className={chipStyles(true)}>
         <LocateFixed className="size-4" aria-hidden />
         Near me
-        <X className="-mr-1 size-3.5" aria-label="Clear" />
+        <X className="-mr-1 size-3.5" aria-label={t("near.clearShort")} />
       </button>
     );
   }
 
   function locate() {
-    if (!("geolocation" in navigator)) return toast("Your browser can't share a location.");
+    if (!("geolocation" in navigator)) return toast(t("near.unsupported"));
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -36,7 +38,7 @@ export function NearMeChip({ active, hrefFor }: { active: boolean; hrefFor: (nea
       },
       () => {
         setLocating(false);
-        toast("We couldn't get your location. Allow it in your browser, or pick a city instead.");
+        toast(t("near.failed"));
       },
       { maximumAge: 10 * 60_000, timeout: 10_000 },
     );
@@ -45,7 +47,7 @@ export function NearMeChip({ active, hrefFor }: { active: boolean; hrefFor: (nea
   return (
     <button type="button" onClick={locate} disabled={locating} aria-pressed={false} className={chipStyles(false)}>
       <LocateFixed className="size-4" aria-hidden />
-      {locating ? "Locating…" : "Near me"}
+      {locating ? t("near.locating") : t("near.label")}
     </button>
   );
 }
