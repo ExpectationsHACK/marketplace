@@ -51,7 +51,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
       })
       .catch((error) => toast(errorMessage(error, t("chat.openFailed"))))
       .finally(() => setOpening(false));
-  }, [withUser, listingId, me]);
+  }, [withUser, listingId, me, t]);
 
   const active = chats.find((c) => c.id === activeId) ?? (withUser ? undefined : chats[0]);
   const threadState = useThread(active?.id ?? null);
