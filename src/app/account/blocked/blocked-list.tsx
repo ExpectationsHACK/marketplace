@@ -7,13 +7,15 @@ import { UserX } from "lucide-react";
 import type { BlockedPerson } from "@/lib/types";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
-import { timeAgo } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { toast } from "@/lib/toast-store";
 import { refreshChats } from "@/lib/chat-store";
 import { Avatar } from "@/components/ui/cover";
 import { buttonStyles } from "@/components/ui/button";
 
 export function BlockedList({ blocked }: { blocked: BlockedPerson[] }) {
+  const f = useFormat();
+  const t = f.t;
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -21,12 +23,12 @@ export function BlockedList({ blocked }: { blocked: BlockedPerson[] }) {
     setBusy(person.id);
     try {
       await api(`/me/blocks/${encodeURIComponent(person.id)}`, { method: "DELETE" });
-      toast(`${person.name} is unblocked`);
+      toast(t("acct.unblocked", { name: person.name }));
       // Chats with them can be replied to again.
       void refreshChats();
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "We couldn't unblock them. Try again."));
+      toast(errorMessage(err, t("acct.unblockFailed")));
     } finally {
       setBusy(null);
     }
@@ -36,8 +38,8 @@ export function BlockedList({ blocked }: { blocked: BlockedPerson[] }) {
     return (
       <div className="mt-6 flex flex-col items-center rounded-lg bg-surface px-6 py-12 text-center">
         <UserX className="size-10 text-subdued" strokeWidth={1.5} aria-hidden />
-        <p className="mt-3 font-bold">You haven&apos;t blocked anyone</p>
-        <p className="mt-1 max-w-sm text-sm text-subdued">To block someone, open your chat with them and choose Block from its menu.</p>
+        <p className="mt-3 font-bold">{t("acct.noneBlocked")}</p>
+        <p className="mt-1 max-w-sm text-sm text-subdued">{t("acct.noneBlockedBody")}</p>
       </div>
     );
   }
@@ -52,11 +54,11 @@ export function BlockedList({ blocked }: { blocked: BlockedPerson[] }) {
               {user.name}
             </Link>
             <p className="text-sm text-subdued" suppressHydrationWarning>
-              Blocked {timeAgo(at)}
+              {t("acct.blockedAgo", { ago: f.ago(at) })}
             </p>
           </div>
           <button type="button" disabled={busy !== null} onClick={() => unblock(user)} className={buttonStyles("outline", "sm")}>
-            {busy === user.id ? "Unblocking…" : "Unblock"}
+            {busy === user.id ? t("acct.unblocking") : t("acct.unblock")}
           </button>
         </li>
       ))}

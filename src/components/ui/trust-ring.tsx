@@ -67,7 +67,7 @@ export function TrustRing({
       {showLabel && (
         <span className="leading-tight" aria-hidden>
           <span className="block text-sm font-bold text-fg">{label}</span>
-          <span className="block text-sm text-subdued">Trust score {score}/100</span>
+          <span className="block text-sm text-subdued">{t("trust.score", { score: `${score}/100` })}</span>
         </span>
       )}
     </span>

@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BadgeCheck, MessageCircle, PackageX, RotateCcw, Sparkles } from "lucide-react";
@@ -6,6 +8,9 @@ import { TrustRing } from "@/components/ui/trust-ring";
 import { buttonStyles } from "@/components/ui/button";
 import { ListingCard } from "@/components/listing-card";
 import { Shelf } from "@/components/shelf";
+import { useFormat } from "@/lib/i18n/client";
+
+type T = ReturnType<typeof useFormat>["t"];
 
 interface Task {
   key: string;
@@ -24,56 +29,58 @@ const toneClass = {
 };
 
 /** The API's to-do list (most urgent first), in the hub's words. */
-function present(task: DashboardTask): Task {
+function present(task: DashboardTask, t: T): Task {
   switch (task.type) {
     case "REPLY_NEEDED":
       return {
         key: `reply-${task.conversationId}`,
         icon: MessageCircle,
         tone: "subdued",
-        title: <>{task.withUser.name} is waiting for a reply</>,
+        title: t("hub.replyTitle", { name: task.withUser.name }),
         body: `“${task.lastMessage.body}”`,
-        action: { href: `/messages?with=${task.withUser.id}${task.listingId ? `&listing=${task.listingId}` : ""}`, label: "Reply" },
+        action: { href: `/messages?with=${task.withUser.id}${task.listingId ? `&listing=${task.listingId}` : ""}`, label: t("hub.reply") },
       };
     case "OUT_OF_STOCK":
       return {
         key: `stock-${task.productId}`,
         icon: PackageX,
         tone: "warning",
-        title: <>{task.title} is out of stock</>,
-        body: "Buyers can still ask about a restock on WhatsApp.",
-        action: { href: "/dashboard/storefront", label: "Update stock" },
+        title: t("hub.outOfStockTitle", { title: task.title }),
+        body: t("hub.outOfStockBody"),
+        action: { href: "/dashboard/storefront", label: t("hub.updateStock") },
       };
     case "LISTING_EXPIRED":
       return {
         key: `renew-${task.listingId}`,
         icon: RotateCcw,
         tone: "warning",
-        title: <>{task.title} has expired</>,
-        body: "Renew it to put it back at the top of Just listed.",
-        action: { href: "/dashboard/listings", label: "Renew" },
+        title: t("hub.expiredTitle", { title: task.title }),
+        body: t("hub.expiredBody"),
+        action: { href: "/dashboard/listings", label: t("hub.renew") },
       };
     case "GET_VERIFIED":
       return {
         key: "verify",
         icon: BadgeCheck,
         tone: "accent",
-        title: <>Get verified</>,
-        body: "Verified sellers get a blue badge and rank higher in search.",
-        action: { href: "/verify", label: "Start" },
+        title: t("menu.getVerified"),
+        body: t("hub.verifyBody"),
+        action: { href: "/verify", label: t("hub.start") },
       };
   }
 }
 
 export function DashboardOverview({ me, dashboard, listings }: { me: MeUser; dashboard: Dashboard; listings: Listing[] }) {
-  const tasks = dashboard.tasks.map(present);
+  const f = useFormat();
+  const t = f.t;
+  const tasks = dashboard.tasks.map((task) => present(task, t));
   const { stats } = dashboard;
 
   const statTiles = [
-    { label: "Shop followers", value: stats.followers === null ? "—" : stats.followers.toLocaleString("en-US") },
-    { label: "Live listings", value: String(stats.liveListings) },
-    { label: "Open chats", value: String(stats.openChats) },
-    { label: "Response rate", value: stats.responseRate === null ? "—" : `${stats.responseRate}%` },
+    { label: t("hub.followers"), value: stats.followers === null ? "—" : f.number(stats.followers) },
+    { label: t("hub.liveListings"), value: f.number(stats.liveListings) },
+    { label: t("hub.openChats"), value: f.number(stats.openChats) },
+    { label: t("hub.responseRate"), value: stats.responseRate === null ? "—" : `${stats.responseRate}%` },
   ];
 
   return (
@@ -81,12 +88,12 @@ export function DashboardOverview({ me, dashboard, listings }: { me: MeUser; das
       <div className="grid grid-cols-1 gap-8 @4xl/main:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="attention">
           <h2 id="attention" className="text-2xl font-bold tracking-[-0.02em]">
-            Needs your attention
+            {t("hub.attention")}
           </h2>
           {tasks.length === 0 ? (
             <div className="mt-4 flex items-center gap-3 rounded-lg bg-surface p-5">
               <Sparkles className="size-6 text-accent" aria-hidden />
-              <p className="font-semibold">You&apos;re all caught up.</p>
+              <p className="font-semibold">{t("hub.caughtUp")}</p>
             </div>
           ) : (
             <ul className="mt-4 divide-y divide-line overflow-hidden rounded-lg bg-surface">
@@ -106,21 +113,21 @@ export function DashboardOverview({ me, dashboard, listings }: { me: MeUser; das
           )}
         </section>
 
-        <aside aria-label="Your trust" className="h-fit rounded-lg bg-surface p-5">
-          <h2 className="font-bold">Your trust</h2>
+        <aside aria-label={t("hub.yourTrust")} className="h-fit rounded-lg bg-surface p-5">
+          <h2 className="font-bold">{t("hub.yourTrust")}</h2>
           <div className="mt-4">
             <TrustRing score={me.trustScore} verified={me.verified} size={64} showLabel />
           </div>
           <p className="mt-4 text-sm text-subdued">
-            Buyers see this ring on every listing. Verification, good reviews and quick replies raise it.
+            {t("hub.trustBody")}
           </p>
           <Link href={`/profile/${me.id}`} className={buttonStyles("outline", "sm", "mt-4")}>
-            View public profile
+            {t("hub.viewPublicProfile")}
           </Link>
         </aside>
       </div>
 
-      <section aria-label="At a glance">
+      <section aria-label={t("hub.atAGlance")}>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line @3xl/main:grid-cols-4">
           {statTiles.map((s) => (
             <div key={s.label} className="bg-surface p-5">
@@ -132,7 +139,7 @@ export function DashboardOverview({ me, dashboard, listings }: { me: MeUser; das
       </section>
 
       {listings.length > 0 && (
-        <Shelf title="Your listings" href="/dashboard/listings">
+        <Shelf title={t("hub.yourListings")} href="/dashboard/listings">
           {listings.map((l) => (
             <ListingCard key={l.id} listing={l} />
           ))}

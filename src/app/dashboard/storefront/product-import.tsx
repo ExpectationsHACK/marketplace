@@ -7,6 +7,7 @@ import { IMPORT_MAX, IMPORT_TEMPLATE, readProducts, type ImportRow } from "@/lib
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
+import { useFormat } from "@/lib/i18n/client";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 
 /**
@@ -15,6 +16,8 @@ import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
  * added afterwards, per product.
  */
 export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId: string; defaultCurrency: string }) {
+  const f = useFormat();
+  const t = f.t;
   const router = useRouter();
   const inputId = useId();
   const [rows, setRows] = useState<ImportRow[] | null>(null);
@@ -26,7 +29,7 @@ export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId:
   async function read(file: File) {
     setFileError(null);
     setRows(null);
-    if (file.size > 1_000_000) return setFileError("That file is too big. Keep it under 1 MB.");
+    if (file.size > 1_000_000) return setFileError(t("hub.fileTooBig"));
     const { rows, error } = readProducts(await file.text(), defaultCurrency);
     if (error) setFileError(error);
     else setRows(rows);
@@ -39,11 +42,11 @@ export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId:
         method: "POST",
         body: { products: ready },
       });
-      toast(`${created} ${created === 1 ? "product" : "products"} added to your catalog`);
+      toast(created === 1 ? t("hub.addedOne") : t("hub.addedMany", { count: created }));
       setRows(null);
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "We couldn't add those products. Try again."));
+      toast(errorMessage(err, t("hub.importFailed")));
     } finally {
       setSending(false);
     }
@@ -55,19 +58,19 @@ export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId:
     <div className="rounded-lg bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="font-bold">Import from a spreadsheet</h4>
+          <h4 className="font-bold">{t("hub.importTitle")}</h4>
           <p className="mt-0.5 text-sm text-subdued">
-            A CSV with columns title, price, currency, category, description and in_stock. Up to {IMPORT_MAX} at a time.
+            {t("hub.importBody", { max: IMPORT_MAX })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a href={templateHref} download="sokoni-products.csv" className={buttonStyles("ghost", "sm")}>
             <Download className="-ml-1 size-4" aria-hidden />
-            Template
+            {t("hub.template")}
           </a>
           <label htmlFor={inputId} className={buttonStyles("outline", "sm", "cursor-pointer has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)]")}>
             <FileUp className="-ml-1 size-4" aria-hidden />
-            Choose CSV
+            {t("hub.chooseCsv")}
             <input
               id={inputId}
               type="file"
@@ -89,15 +92,15 @@ export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId:
         <div className="mt-4 border-t border-line pt-4" aria-live="polite">
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm">
-              <span className="tabular font-bold text-fg">{ready.length}</span> ready
+              <span className="tabular font-bold text-fg">{ready.length}</span> {t("hub.ready")}
               {problems.length > 0 && (
                 <>
                   {" "}
-                  · <span className="tabular font-bold text-negative">{problems.length}</span> to fix
+                  · <span className="tabular font-bold text-negative">{problems.length}</span> {t("hub.toFix")}
                 </>
               )}
             </p>
-            <button type="button" onClick={() => setRows(null)} aria-label="Cancel import" className={iconButtonStyles("sm", "-mr-1 -mt-1")}>
+            <button type="button" onClick={() => setRows(null)} aria-label={t("hub.cancelImport")} className={iconButtonStyles("sm", "-mr-1 -mt-1")}>
               <X className="size-4" aria-hidden />
             </button>
           </div>
@@ -105,7 +108,7 @@ export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId:
             <ul className="mt-3 max-h-48 space-y-1.5 overflow-y-auto text-sm">
               {problems.map((r) => (
                 <li key={r.line} className="text-subdued">
-                  <span className="tabular font-semibold text-fg">Line {r.line}:</span> {r.errors.join("; ")}
+                  <span className="tabular font-semibold text-fg">{t("hub.line", { n: r.line })}</span> {r.errors.join("; ")}
                 </li>
               ))}
             </ul>
@@ -116,18 +119,18 @@ export function ProductImport({ storefrontId, defaultCurrency }: { storefrontId:
                 <li key={i} className="flex justify-between gap-3 py-1.5">
                   <span className="truncate text-fg">{p.title}</span>
                   <span className="tabular shrink-0 text-subdued">
-                    {p.currency} {p.price.toLocaleString("en-US")}
-                    {!p.inStock && " · out of stock"}
+                    {p.currency} {f.number(p.price)}
+                    {!p.inStock && ` · ${t("hub.outOfStockLower")}`}
                   </span>
                 </li>
               ))}
             </ul>
           )}
           <button type="button" disabled={ready.length === 0 || sending} onClick={add} className={buttonStyles("primary", "sm", "mt-4")}>
-            {sending ? "Adding…" : ready.length === 0 ? "Nothing to add yet" : `Add ${ready.length} ${ready.length === 1 ? "product" : "products"}`}
+            {sending ? t("hub.adding") : ready.length === 0 ? t("hub.nothingToAdd") : ready.length === 1 ? t("hub.addOne") : t("hub.addMany", { count: ready.length })}
           </button>
           {problems.length > 0 && ready.length > 0 && (
-            <p className="mt-2 text-xs text-subdued">Rows to fix are skipped. Fix them in your spreadsheet and import just those later.</p>
+            <p className="mt-2 text-xs text-subdued">{t("hub.skipped")}</p>
           )}
         </div>
       )}

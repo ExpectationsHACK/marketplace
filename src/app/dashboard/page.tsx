@@ -1,8 +1,11 @@
 import type { Dashboard, Listing } from "@/lib/types";
 import { api, requireSession } from "@/lib/api/server";
 import { DashboardOverview } from "./dashboard-overview";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Dashboard" };
+export async function generateMetadata() {
+  return { title: (await getT())("menu.sellerHub") };
+}
 
 export default async function DashboardOverviewPage() {
   // Signed-out visitors go to sign in before any personal request can fail.

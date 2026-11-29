@@ -3,7 +3,10 @@ import { pagePad } from "@/components/shelf";
 import { AccountTabs } from "./account-tabs";
 import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: { default: "Account", template: "%s · Account · Sokoni" } };
+export async function generateMetadata() {
+  const account = (await getT())("account.title");
+  return { title: { default: account, template: `%s · ${account} · Sokoni` } };
+}
 
 export default async function AccountLayout({ children }: LayoutProps<"/account">) {
   const { me } = await requireSession("/account/profile");

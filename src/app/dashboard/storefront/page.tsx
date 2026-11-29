@@ -1,8 +1,11 @@
 import type { Product, ShopStats } from "@/lib/types";
 import { api, requireSession } from "@/lib/api/server";
 import { StorefrontEditor } from "./storefront-editor";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Your storefront" };
+export async function generateMetadata() {
+  return { title: (await getT())("hub.yourStorefront") };
+}
 
 export default async function DashboardStorefrontPage() {
   const { myShop } = await requireSession("/dashboard/storefront");

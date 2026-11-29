@@ -1,6 +1,9 @@
 import { MessagesInbox } from "@/components/messages-inbox";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Messages" };
+export async function generateMetadata() {
+  return { title: (await getT())("nav.messages") };
+}
 
 export default function DashboardMessagesPage() {
   return (

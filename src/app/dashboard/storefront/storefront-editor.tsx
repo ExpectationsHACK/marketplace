@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ExternalLink, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
 import type { Product, ShopStats, Storefront } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
@@ -19,13 +20,14 @@ import { ShopStatsPanel } from "./shop-stats";
 import { thumbOf } from "@/lib/photos";
 
 // Only claims the product already makes; plan pricing and limits aren't decided yet.
-const PLAN_COPY = {
-  FREE: { name: "Free", body: "Upgrade to unlock unlimited catalog items and priority placement." },
-  PRO: { name: "Pro", body: "Upgrade to Business to unlock unlimited catalog items and priority placement." },
-  BUSINESS: { name: "Business", body: "Unlimited catalog items, priority placement in search, and dedicated support." },
-} as const;
+const PLAN_COPY: Record<Storefront["plan"], { name: MessageKey; body: MessageKey }> = {
+  FREE: { name: "hub.planFree", body: "hub.planFreeBody" },
+  PRO: { name: "hub.planPro", body: "hub.planProBody" },
+  BUSINESS: { name: "hub.planBusiness", body: "hub.planBusinessBody" },
+};
 
 export function StorefrontEditor({ storefront, catalog, stats }: { storefront: Storefront | null; catalog: Product[]; stats: ShopStats | null }) {
+  const t = useT();
   const router = useRouter();
   const [name, setName] = useState(storefront?.name ?? "");
   const [bio, setBio] = useState(storefront?.bio ?? "");
@@ -53,10 +55,10 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
   if (!storefront) {
     return (
       <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-14 text-center">
-        <p className="text-xl font-bold">You don&apos;t have a shop yet</p>
-        <p className="mt-1 max-w-sm text-subdued">A shop gives you a permanent link, a catalog, and orders straight to your WhatsApp.</p>
+        <p className="text-xl font-bold">{t("hub.noShop")}</p>
+        <p className="mt-1 max-w-sm text-subdued">{t("hub.noShopBody")}</p>
         <Link href="/onboarding" className={buttonStyles("primary", "sm", "mt-6")}>
-          Open a shop
+          {t("menu.openShop")}
         </Link>
       </div>
     );
@@ -77,10 +79,10 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
         method: "PATCH",
         body: { name: name.trim(), bio, city: city.trim() },
       });
-      toast("Shop details saved");
+      toast(t("hub.detailsSaved"));
       router.refresh();
     } catch (err) {
-      setError(errorMessage(err, "We couldn't save your shop. Try again."));
+      setError(errorMessage(err, t("hub.shopSaveFailed")));
     } finally {
       setSaving(false);
     }
@@ -92,10 +94,10 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
     setDomain(value);
     try {
       await api(`/storefronts/${encodeURIComponent(storefront!.id)}`, { method: "PATCH", body: { customDomain: value || null } });
-      toast(value ? `${value} reserved — verification pending` : "Custom domain removed");
+      toast(value ? t("hub.domainReserved", { domain: value }) : t("hub.domainRemoved"));
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "We couldn't save that domain. Try again."));
+      toast(errorMessage(err, t("hub.domainFailed")));
     }
   }
 
@@ -113,12 +115,12 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
             >
               <Link2 className="size-4" aria-hidden />
               {shopUrl}
-              <span className="sr-only">— copy link</span>
+              <span className="sr-only">{t("hub.copyLink")}</span>
             </button>
           </div>
         </div>
         <Link href={`/s/${storefront.slug}`} className={buttonStyles("outline", "sm")}>
-          View live shop
+          {t("hub.viewLiveShop")}
           <ExternalLink className="-mr-1 size-4" aria-hidden />
         </Link>
       </div>
@@ -128,12 +130,12 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
       <div className="grid grid-cols-1 gap-10 @4xl/main:grid-cols-[minmax(0,1fr)_20rem]">
         <form onSubmit={saveDetails} aria-labelledby="details-heading" className="max-w-2xl">
           <h3 id="details-heading" className="text-xl font-bold">
-            Shop details
+            {t("hub.shopDetails")}
           </h3>
           <div className="mt-5 space-y-5">
             <div>
               <label htmlFor="shop-name" className={labelStyles}>
-                Shop name
+                {t("hub.shopName")}
               </label>
               <input
                 id="shop-name"
@@ -146,7 +148,7 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
             </div>
             <div>
               <label htmlFor="shop-bio" className={labelStyles}>
-                Bio
+                {t("hub.bio")}
               </label>
               <textarea
                 id="shop-bio"
@@ -161,7 +163,7 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="shop-city" className={labelStyles}>
-                  City
+                  {t("post.city")}
                 </label>
                 <input id="shop-city" value={city} onChange={(e) => setCity(e.target.value)} className={`${inputStyles} ${fieldHeight}`} />
               </div>
@@ -170,7 +172,7 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
             <WhatsAppNumber storefront={storefront} />
             {error && <p className="text-sm text-negative">{error}</p>}
             <button type="submit" disabled={saving || !dirty || !name.trim()} className={buttonStyles("primary", "md")}>
-              {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
+              {saving ? t("hub.saving") : dirty ? t("hub.saveChanges") : t("action.saved")}
             </button>
           </div>
         </form>
@@ -178,29 +180,28 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
         <div className="space-y-4">
           <section aria-labelledby="plan-heading" className="rounded-lg bg-surface p-5">
             <h3 id="plan-heading" className="font-bold">
-              {plan.name} plan
+              {t(plan.name)}
             </h3>
-            <p className="mt-2 text-sm text-subdued">{plan.body}</p>
+            <p className="mt-2 text-sm text-subdued">{t(plan.body)}</p>
             {storefront.plan !== "BUSINESS" && (
-              <p className="mt-3 text-sm text-subdued">Plan changes open once billing is connected.</p>
+              <p className="mt-3 text-sm text-subdued">{t("hub.planChanges")}</p>
             )}
           </section>
 
           <form onSubmit={saveDomain} aria-labelledby="domain-heading" className="rounded-lg bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
               <h3 id="domain-heading" className="font-bold">
-                Custom domain
+                {t("hub.customDomain")}
               </h3>
               {storefront.domainStatus === "PENDING" && (
-                <span className="rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-warning">Pending</span>
+                <span className="rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-warning">{t("hub.pending")}</span>
               )}
             </div>
             <p className="mt-2 text-sm text-subdued">
-              Use your own address instead of the sokoni.africa link. We reserve it now; DNS and SSL checks run once the backend
-              is live.
+              {t("hub.domainBody")}
             </p>
             <label htmlFor="shop-domain" className="sr-only">
-              Domain
+              {t("hub.domain")}
             </label>
             <input
               id="shop-domain"
@@ -210,7 +211,7 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
               className={`${inputStyles} mt-4 h-10 text-sm`}
             />
             <button type="submit" className={buttonStyles("outline", "sm", "mt-3")}>
-              {storefront.customDomain ? "Update domain" : "Reserve domain"}
+              {storefront.customDomain ? t("hub.updateDomain") : t("hub.reserveDomain")}
             </button>
           </form>
         </div>
@@ -219,11 +220,11 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
       <section aria-labelledby="catalog-heading">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h3 id="catalog-heading" className="text-xl font-bold">
-            Catalog <span className="tabular text-subdued">{catalog.length}</span>
+            {t("hub.catalog")} <span className="tabular text-subdued">{catalog.length}</span>
           </h3>
           <Link href="/post?mode=product" className={buttonStyles("primary", "sm")}>
             <Plus className="-ml-1 size-4" strokeWidth={3} aria-hidden />
-            Add product
+            {t("hub.addProduct")}
           </Link>
         </div>
         <div className="mb-4">
@@ -231,9 +232,9 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
         </div>
         {catalog.length === 0 ? (
           <p className="rounded-lg bg-surface p-6 text-subdued">
-            No products yet.{" "}
+            {t("hub.noProducts")}{" "}
             <Link href="/post?mode=product" className="font-bold text-fg hover:underline">
-              Add your first one
+              {t("hub.addFirst")}
             </Link>
           </p>
         ) : (
@@ -254,6 +255,7 @@ export function StorefrontEditor({ storefront, catalog, stats }: { storefront: S
  * generated monogram and the catalog-texture banner.
  */
 function ShopImages({ storefront }: { storefront: Storefront }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState<"logoUrl" | "coverUrl" | null>(null);
 
@@ -262,17 +264,17 @@ function ShopImages({ storefront }: { storefront: Storefront }) {
     try {
       const value = file ? await uploadPhoto(file) : null;
       await api(`/storefronts/${encodeURIComponent(storefront.id)}`, { method: "PATCH", body: { [field]: value } });
-      const what = field === "logoUrl" ? "Logo" : "Cover";
-      toast(value ? `${what} updated` : `${what} removed`);
+      const logo = field === "logoUrl";
+      toast(t(value ? (logo ? "hub.logoUpdated" : "hub.coverUpdated") : logo ? "hub.logoRemoved" : "hub.coverRemoved"));
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "We couldn't save that image. Try a JPG or PNG."));
+      toast(errorMessage(err, t("hub.imageFailed")));
     } finally {
       setBusy(null);
     }
   }
 
-  const slot = (field: "logoUrl" | "coverUrl", label: string, preview: React.ReactNode) => {
+  const slot = (field: "logoUrl" | "coverUrl", labels: { change: MessageKey; upload: MessageKey }, preview: React.ReactNode) => {
     const id = `shop-${field}`;
     const has = Boolean(storefront[field]);
     return (
@@ -281,7 +283,7 @@ function ShopImages({ storefront }: { storefront: Storefront }) {
         <div className="flex flex-wrap gap-2">
           <label htmlFor={id} className={buttonStyles("outline", "sm", `cursor-pointer has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)] ${busy ? "pointer-events-none opacity-60" : ""}`)}>
             <ImagePlus className="-ml-1 size-4" aria-hidden />
-            {busy === field ? "Uploading…" : has ? `Change ${label}` : `Upload ${label}`}
+            {busy === field ? t("photos.uploading") : t(has ? labels.change : labels.upload)}
             <input
               id={id}
               type="file"
@@ -297,7 +299,7 @@ function ShopImages({ storefront }: { storefront: Storefront }) {
           </label>
           {has && (
             <button type="button" disabled={busy !== null} onClick={() => save(field, null)} className={buttonStyles("ghost", "sm", "px-2")}>
-              Remove
+              {t("hub.remove")}
             </button>
           )}
         </div>
@@ -307,26 +309,28 @@ function ShopImages({ storefront }: { storefront: Storefront }) {
 
   return (
     <fieldset className="space-y-4">
-      <legend className={labelStyles}>Logo and cover</legend>
-      {slot("logoUrl", "logo", <ShopLogo shop={storefront} size={64} />)}
+      <legend className={labelStyles}>{t("hub.logoAndCover")}</legend>
+      {slot("logoUrl", { change: "hub.changeLogo", upload: "hub.uploadLogo" }, <ShopLogo shop={storefront} size={64} />)}
       {slot(
         "coverUrl",
-        "cover",
+        { change: "hub.changeCover", upload: "hub.uploadCover" },
         storefront.coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads
           <img src={thumbOf(storefront.coverUrl)} alt="" className="h-16 w-28 shrink-0 rounded-md object-cover" />
         ) : (
           <span aria-hidden className="flex h-16 w-28 shrink-0 items-center justify-center rounded-md bg-tint text-xs text-subdued">
-            No cover
+            {t("hub.noCover")}
           </span>
         ),
       )}
-      <p className="text-sm text-subdued">The cover runs across the top of your shop page and its card. Wide photos work best.</p>
+      <p className="text-sm text-subdued">{t("hub.coverHint")}</p>
     </fieldset>
   );
 }
 
 function ProductRow({ product }: { product: Product }) {
+  const f = useFormat();
+  const t = f.t;
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -341,7 +345,7 @@ function ProductRow({ product }: { product: Product }) {
       router.refresh();
       return true;
     } catch (err) {
-      toast(errorMessage(err, "That didn't save. Try again."));
+      toast(errorMessage(err, t("hub.notSaved")));
       return false;
     } finally {
       setBusy(false);
@@ -352,10 +356,10 @@ function ProductRow({ product }: { product: Product }) {
     setBusy(true);
     try {
       await api(`/products/${encodeURIComponent(product.id)}`, { method: "DELETE" });
-      toast(`${product.title} deleted`);
+      toast(t("hub.deleted", { title: product.title }));
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "We couldn't delete that. Try again."));
+      toast(errorMessage(err, t("hub.deleteFailed")));
       setBusy(false);
       setConfirming(false);
     }
@@ -364,7 +368,7 @@ function ProductRow({ product }: { product: Product }) {
   async function toggleStock() {
     await update(
       { inStock: !product.inStock },
-      product.inStock ? `${product.title} marked out of stock` : `${product.title} is back in stock`,
+      t(product.inStock ? "hub.markedOut" : "hub.backInStock", { title: product.title }),
     );
   }
 
@@ -372,7 +376,7 @@ function ProductRow({ product }: { product: Product }) {
     event.preventDefault();
     const value = Number(price);
     if (!Number.isFinite(value) || value < 0) return;
-    if (await update({ price: Math.round(value) }, "Price updated")) setEditing(false);
+    if (await update({ price: Math.round(value) }, t("hub.priceUpdated"))) setEditing(false);
   }
 
   return (
@@ -388,7 +392,7 @@ function ProductRow({ product }: { product: Product }) {
       {editing ? (
         <form onSubmit={savePrice} className="flex items-center gap-2">
           <label htmlFor={`price-${product.id}`} className="sr-only">
-            Price in {product.currency}
+            {t("hub.priceIn", { currency: product.currency })}
           </label>
           <input
             id={`price-${product.id}`}
@@ -401,7 +405,7 @@ function ProductRow({ product }: { product: Product }) {
             className={`${inputStyles} tabular h-9 w-32 text-sm`}
           />
           <button type="submit" className={buttonStyles("primary", "sm")}>
-            Save
+            {t("action.save")}
           </button>
           <button
             type="button"
@@ -411,7 +415,7 @@ function ProductRow({ product }: { product: Product }) {
             }}
             className={buttonStyles("ghost", "sm", "px-2")}
           >
-            Cancel
+            {t("action.cancel")}
           </button>
         </form>
       ) : (
@@ -419,9 +423,9 @@ function ProductRow({ product }: { product: Product }) {
           type="button"
           onClick={() => setEditing(true)}
           className="tabular rounded-full px-3 py-1 text-sm text-fg transition-colors hover:bg-tint"
-          aria-label={`Edit price of ${product.title}, currently ${formatPrice(product.price, product.currency)}`}
+          aria-label={t("hub.editPrice", { title: product.title, price: f.price(product.price, product.currency) })}
         >
-          {formatPrice(product.price, product.currency)}
+          {f.price(product.price, product.currency)}
         </button>
       )}
 
@@ -443,21 +447,21 @@ function ProductRow({ product }: { product: Product }) {
             }`}
           />
         </span>
-        <span className="w-[5.5rem] text-left">{product.inStock ? "In stock" : "Out of stock"}</span>
+        <span className="w-[5.5rem] text-left">{product.inStock ? t("hub.inStock") : t("hub.outOfStock")}</span>
       </button>
 
       {confirming ? (
-        <div role="group" aria-label={`Delete ${product.title}?`} className="flex items-center gap-2">
-          <span className="text-sm text-fg">Delete for good?</span>
+        <div role="group" aria-label={t("hub.deleteQ", { title: product.title })} className="flex items-center gap-2">
+          <span className="text-sm text-fg">{t("hub.deleteForGood")}</span>
           <button type="button" disabled={busy} onClick={remove} className={buttonStyles("outline", "sm", "text-negative")}>
-            Delete
+            {t("action.delete")}
           </button>
           <button type="button" onClick={() => setConfirming(false)} className={buttonStyles("ghost", "sm", "px-2")}>
-            Keep
+            {t("hub.keep")}
           </button>
         </div>
       ) : (
-        <button type="button" onClick={() => setConfirming(true)} aria-label={`Delete ${product.title}`} className={iconButtonStyles("sm")}>
+        <button type="button" onClick={() => setConfirming(true)} aria-label={t("hub.deleteNamed", { title: product.title })} className={iconButtonStyles("sm")}>
           <Trash2 className="size-4" aria-hidden />
         </button>
       )}

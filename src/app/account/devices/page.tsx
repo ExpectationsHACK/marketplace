@@ -1,15 +1,19 @@
 import type { DeviceSession } from "@/lib/types";
-import { api } from "@/lib/api/server";
+import { api, requireSession } from "@/lib/api/server";
 import { DevicesView } from "./devices-view";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Signed-in devices" };
+export async function generateMetadata() {
+  return { title: (await getT())("account.devices") };
+}
 
 export default async function DevicesPage() {
-  const sessions = await api<DeviceSession[]>("/me/sessions");
+  const { me } = await requireSession("/account/devices");
+  const [sessions, t] = await Promise.all([api<DeviceSession[]>("/me/sessions"), getT(me.locale)]);
   return (
     <>
       <p className="text-subdued">
-        Every phone and browser where you&apos;re signed in. If you don&apos;t recognise one, sign it out, or sign out everywhere.
+        {t("acct.devicesIntro")}
       </p>
       <DevicesView sessions={sessions} />
     </>

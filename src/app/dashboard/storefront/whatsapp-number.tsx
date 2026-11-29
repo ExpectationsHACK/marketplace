@@ -9,6 +9,7 @@ import { ApiError, errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
 import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
 import { DevCode } from "@/components/dev-code";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * The shop's WhatsApp number is where buyers pay, so changing it is a two-step
@@ -16,6 +17,7 @@ import { DevCode } from "@/components/dev-code";
  * (Switching back to your own sign-in number needs no code.)
  */
 export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
+  const t = useT();
   const router = useRouter();
   const [step, setStep] = useState<"view" | "number" | "code">("view");
   const [number, setNumber] = useState("");
@@ -51,12 +53,12 @@ export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
         // Your own sign-in number (or the current one): already proven.
         try {
           await api(path, { method: "PATCH", body: { whatsappNumber: number.trim() } });
-          await done("WhatsApp number saved");
+          await done(t("hub.waSaved"));
         } catch (inner) {
           setError(errorMessage(inner));
         }
       } else {
-        setError(errorMessage(err, "We couldn't send a code. Try again."));
+        setError(errorMessage(err, t("verify.sendFailed")));
       }
     } finally {
       setBusy(false);
@@ -68,9 +70,9 @@ export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
     setError(null);
     try {
       await api(`${path}/whatsapp/confirm`, { method: "POST", body: { whatsappNumber: number.trim(), code } });
-      await done("WhatsApp number confirmed. New orders go there now.");
+      await done(t("hub.waConfirmed"));
     } catch (err) {
-      setError(errorMessage(err, "That code didn't work. Try again."));
+      setError(errorMessage(err, t("verify.codeFailed")));
     } finally {
       setBusy(false);
     }
@@ -79,16 +81,16 @@ export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
   if (step === "view") {
     return (
       <div>
-        <p className={labelStyles}>WhatsApp number</p>
+        <p className={labelStyles}>{t("hub.waNumber")}</p>
         <div className="flex items-center gap-3">
           <span className="tabular flex-1 truncate text-fg">{storefront.whatsappNumber}</span>
           <button type="button" onClick={() => setStep("number")} className={buttonStyles("outline", "sm")}>
-            Change
+            {t("hub.change")}
           </button>
         </div>
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-subdued">
           <ShieldCheck className="size-3.5 text-accent" aria-hidden />
-          Confirmed. Orders and questions go here.
+          {t("hub.waConfirmedNote")}
         </p>
       </div>
     );
@@ -99,7 +101,7 @@ export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
       {step === "number" ? (
         <>
           <label htmlFor="new-whatsapp" className={labelStyles}>
-            New WhatsApp number
+            {t("hub.newWa")}
           </label>
           <input
             id="new-whatsapp"
@@ -111,12 +113,12 @@ export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
             placeholder="+234 800 000 0000"
             className={`${inputStyles} ${fieldHeight}`}
           />
-          <p className="mt-1.5 text-xs text-subdued">We&apos;ll text it a code. Orders keep going to the current number until it&apos;s confirmed.</p>
+          <p className="mt-1.5 text-xs text-subdued">{t("hub.waHint")}</p>
         </>
       ) : (
         <>
           <label htmlFor="whatsapp-code" className={labelStyles}>
-            Code sent to {sent?.whatsappNumber}
+            {t("hub.codeSentTo", { phone: sent?.whatsappNumber ?? "" })}
           </label>
           <input
             id="whatsapp-code"
@@ -135,15 +137,15 @@ export function WhatsAppNumber({ storefront }: { storefront: Storefront }) {
       <div className="mt-3 flex gap-2">
         {step === "number" ? (
           <button type="button" disabled={busy || number.replace(/\D/g, "").length < 9} onClick={requestCode} className={buttonStyles("primary", "sm")}>
-            {busy ? "Sending…" : "Send code"}
+            {busy ? t("state.sending") : t("signin.sendCode")}
           </button>
         ) : (
           <button type="button" disabled={busy || code.length !== 6} onClick={confirm} className={buttonStyles("primary", "sm")}>
-            {busy ? "Confirming…" : "Confirm number"}
+            {busy ? t("hub.confirming") : t("hub.confirmNumber")}
           </button>
         )}
         <button type="button" onClick={reset} className={buttonStyles("ghost", "sm", "px-2")}>
-          Cancel
+          {t("action.cancel")}
         </button>
       </div>
     </div>

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { Category, Listing } from "@/lib/types";
-import { categories, categoryMeta } from "@/lib/categories";
+import { categories } from "@/lib/categories";
+import { useFormat } from "@/lib/i18n/client";
 import { CURRENCIES } from "@/lib/format";
 import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
@@ -23,6 +24,8 @@ const selectArrow = {
  * sent, so a price change (and only that) reaches people's price-drop alerts.
  */
 export function ListingEditor({ listing }: { listing: Listing }) {
+  const f = useFormat();
+  const t = f.t;
   const router = useRouter();
   const [category, setCategory] = useState<Category>(listing.category);
   const [title, setTitle] = useState(listing.title);
@@ -61,12 +64,12 @@ export function ListingEditor({ listing }: { listing: Listing }) {
     setError(null);
     try {
       await api<Listing>(`/listings/${encodeURIComponent(listing.id)}`, { method: "PATCH", body: changes });
-      toast("Listing updated");
+      toast(t("hub.listingUpdated"));
       router.push("/dashboard/listings");
       router.refresh();
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't save your changes. Try again."));
+      setError(errorMessage(err, t("hub.saveFailed")));
       setSaving(false);
     }
   }
@@ -75,20 +78,20 @@ export function ListingEditor({ listing }: { listing: Listing }) {
     <form onSubmit={save} noValidate className="max-w-xl">
       <Link href="/dashboard/listings" className="inline-flex items-center gap-1.5 text-sm font-bold text-subdued hover:text-fg hover:underline">
         <ArrowLeft className="size-4" aria-hidden />
-        Your listings
+        {t("hub.yourListings")}
       </Link>
-      <h2 className="mt-3 text-2xl font-bold tracking-[-0.02em]">Edit listing</h2>
+      <h2 className="mt-3 text-2xl font-bold tracking-[-0.02em]">{t("item.editListing")}</h2>
       {listing.status !== "ACTIVE" && (
-        <p className="mt-2 text-sm text-subdued">This listing isn&apos;t live. Your changes show when it&apos;s relisted.</p>
+        <p className="mt-2 text-sm text-subdued">{t("hub.notLive")}</p>
       )}
 
       <div className="mt-6 space-y-6">
         <fieldset>
-          <legend className={labelStyles}>Category</legend>
+          <legend className={labelStyles}>{t("post.category")}</legend>
           <div className="flex flex-wrap gap-2">
             {categories.map((cat) => (
               <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(cat)} className={chipStyles(category === cat)}>
-                {categoryMeta[cat].label}
+                {f.category(cat)}
               </button>
             ))}
           </div>
@@ -96,7 +99,7 @@ export function ListingEditor({ listing }: { listing: Listing }) {
 
         <div>
           <label htmlFor="edit-title" className={labelStyles}>
-            Title
+            {t("post.title")}
           </label>
           <input
             id="edit-title"
@@ -112,7 +115,7 @@ export function ListingEditor({ listing }: { listing: Listing }) {
 
         <div>
           <label htmlFor="edit-description" className={labelStyles}>
-            Description
+            {t("post.description")}
           </label>
           <textarea
             id="edit-description"
@@ -128,7 +131,7 @@ export function ListingEditor({ listing }: { listing: Listing }) {
         <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3">
           <div>
             <label htmlFor="edit-currency" className={labelStyles}>
-              Currency
+              {t("post.currency")}
             </label>
             <select
               id="edit-currency"
@@ -146,7 +149,7 @@ export function ListingEditor({ listing }: { listing: Listing }) {
           </div>
           <div>
             <label htmlFor="edit-price" className={labelStyles}>
-              Price <span className="font-normal text-subdued">(optional)</span>
+              {t("post.price")} <span className="font-normal text-subdued">{t("report.optional")}</span>
             </label>
             <input
               id="edit-price"
@@ -155,7 +158,7 @@ export function ListingEditor({ listing }: { listing: Listing }) {
               inputMode="numeric"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              placeholder="Leave blank for “contact for price”"
+              placeholder={t("post.pricePlaceholder")}
               aria-invalid={showError(!priceOk)}
               className={`${inputStyles} ${fieldHeight} tabular`}
             />
@@ -164,7 +167,7 @@ export function ListingEditor({ listing }: { listing: Listing }) {
 
         <div>
           <label htmlFor="edit-city" className={labelStyles}>
-            City
+            {t("post.city")}
           </label>
           <input
             id="edit-city"
@@ -178,16 +181,16 @@ export function ListingEditor({ listing }: { listing: Listing }) {
 
         {touched && !valid && (
           <p className="text-sm text-negative">
-            Still needed:{" "}
-            {[
-              title.trim().length < 3 && "a title",
-              description.trim().length < 10 && "a description (10+ characters)",
-              !priceOk && "a valid price",
-              city.trim().length < 2 && "your city",
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            .
+            {t("post.stillNeeded", {
+              items: [
+                title.trim().length < 3 && t("post.needTitle"),
+                description.trim().length < 10 && t("post.needDescription"),
+                !priceOk && t("post.needValidPrice"),
+                city.trim().length < 2 && t("post.needCity"),
+              ]
+                .filter(Boolean)
+                .join(", "),
+            })}
           </p>
         )}
         {error && <p className="text-sm text-negative">{error}</p>}
@@ -195,10 +198,10 @@ export function ListingEditor({ listing }: { listing: Listing }) {
 
       <div className="mt-10 flex flex-wrap gap-3">
         <button type="submit" disabled={!dirty || saving || uploading} className={buttonStyles("primary", "md")}>
-          {saving ? "Saving…" : "Save changes"}
+          {saving ? t("hub.saving") : t("hub.saveChanges")}
         </button>
         <Link href={`/listing/${listing.id}`} className={buttonStyles("outline", "md")}>
-          View listing
+          {t("post.viewListing")}
         </Link>
       </div>
     </form>

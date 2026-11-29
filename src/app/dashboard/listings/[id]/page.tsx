@@ -2,8 +2,11 @@ import { notFound } from "next/navigation";
 import type { Listing } from "@/lib/types";
 import { api, requireSession } from "@/lib/api/server";
 import { ListingEditor } from "./listing-editor";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Edit listing" };
+export async function generateMetadata() {
+  return { title: (await getT())("item.editListing") };
+}
 
 export default async function EditListingPage({ params }: PageProps<"/dashboard/listings/[id]">) {
   const { id } = await params;

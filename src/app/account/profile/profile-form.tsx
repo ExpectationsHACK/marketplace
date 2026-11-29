@@ -9,6 +9,7 @@ import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { uploadPhoto } from "@/lib/image";
 import { toast } from "@/lib/toast-store";
+import { useT } from "@/lib/i18n/client";
 import { Avatar } from "@/components/ui/cover";
 import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/components/ui/button";
 
@@ -18,6 +19,7 @@ import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/component
  * does, so they aren't either.
  */
 export function ProfileForm({ me }: { me: MeUser }) {
+  const t = useT();
   const router = useRouter();
   const photoId = useId();
   const [name, setName] = useState(me.name);
@@ -42,11 +44,11 @@ export function ProfileForm({ me }: { me: MeUser }) {
     setError(null);
     try {
       await api<MeUser>("/me", { method: "PATCH", body: changes });
-      toast("Profile saved");
+      toast(t("acct.profileSaved"));
       router.refresh();
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't save your profile. Try again."));
+      setError(errorMessage(err, t("acct.profileFailed")));
     } finally {
       setSaving(false);
     }
@@ -59,7 +61,7 @@ export function ProfileForm({ me }: { me: MeUser }) {
       setAvatarUrl(await uploadPhoto(file));
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't upload that photo. Try a JPG or PNG."));
+      setError(errorMessage(err, t("photos.uploadFailed")));
     } finally {
       setUploading(false);
     }
@@ -68,7 +70,7 @@ export function ProfileForm({ me }: { me: MeUser }) {
   return (
     <form onSubmit={save} noValidate className="space-y-6">
       <fieldset>
-        <legend className={labelStyles}>Profile photo</legend>
+        <legend className={labelStyles}>{t("acct.photo")}</legend>
         <div className="flex flex-wrap items-center gap-4">
           <Avatar seed={me.id} name={name || me.name} image={avatarUrl ?? undefined} size={80} />
           <label
@@ -76,7 +78,7 @@ export function ProfileForm({ me }: { me: MeUser }) {
             className={buttonStyles("outline", "sm", `cursor-pointer has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)] ${uploading ? "pointer-events-none opacity-60" : ""}`)}
           >
             <ImagePlus className="-ml-1 size-4" aria-hidden />
-            {uploading ? "Uploading…" : avatarUrl ? "Change photo" : "Add a photo"}
+            {uploading ? t("photos.uploading") : avatarUrl ? t("acct.changePhoto") : t("acct.addPhoto")}
             <input
               id={photoId}
               type="file"
@@ -92,16 +94,16 @@ export function ProfileForm({ me }: { me: MeUser }) {
           </label>
           {avatarUrl && (
             <button type="button" onClick={() => setAvatarUrl(null)} className={buttonStyles("ghost", "sm", "px-2")}>
-              Remove
+              {t("hub.remove")}
             </button>
           )}
         </div>
-        <p className="mt-2 text-sm text-subdued">Buyers and sellers see it beside your name. Without one, your initials show.</p>
+        <p className="mt-2 text-sm text-subdued">{t("acct.photoHint")}</p>
       </fieldset>
 
       <div>
         <label htmlFor="profile-name" className={labelStyles}>
-          Name
+          {t("acct.name")}
         </label>
         <input
           id="profile-name"
@@ -116,7 +118,7 @@ export function ProfileForm({ me }: { me: MeUser }) {
 
       <div>
         <label htmlFor="profile-email" className={labelStyles}>
-          Email <span className="font-normal text-subdued">(optional, never shown to others)</span>
+          {t("acct.email")} <span className="font-normal text-subdued">{t("acct.emailNote")}</span>
         </label>
         <input
           id="profile-email"
@@ -130,28 +132,28 @@ export function ProfileForm({ me }: { me: MeUser }) {
       </div>
 
       <div>
-        <p className={labelStyles}>Phone number</p>
+        <p className={labelStyles}>{t("acct.phone")}</p>
         <p className="tabular text-fg">{me.phone}</p>
         <p className="mt-1 text-sm text-subdued">
-          It&apos;s how you sign in, so it can&apos;t be changed here. A shop&apos;s WhatsApp number is changed from{" "}
+          {t("acct.phoneNote")}{" "}
           <Link href="/dashboard/storefront" className="font-bold text-fg hover:underline">
-            your shop settings
+            {t("acct.shopSettings")}
           </Link>
           .
         </p>
       </div>
 
       {(!nameOk || !emailOk) && (
-        <p className="text-sm text-negative">{!nameOk ? "Your name needs at least 2 characters." : "That email doesn't look right."}</p>
+        <p className="text-sm text-negative">{!nameOk ? t("acct.nameShort") : t("acct.emailBad")}</p>
       )}
       {error && <p className="text-sm text-negative">{error}</p>}
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={!dirty || saving || uploading || !nameOk || !emailOk} className={buttonStyles("primary", "md")}>
-          {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
+          {saving ? t("hub.saving") : dirty ? t("hub.saveChanges") : t("action.saved")}
         </button>
         <Link href={`/profile/${me.id}`} className={buttonStyles("outline", "md")}>
-          View public profile
+          {t("hub.viewPublicProfile")}
         </Link>
       </div>
     </form>

@@ -6,7 +6,7 @@ import { LogOut, Monitor, Smartphone } from "lucide-react";
 import type { DeviceSession } from "@/lib/types";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
-import { timeAgo } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { toast } from "@/lib/toast-store";
 import { forgetThisDevice } from "@/lib/pwa";
 import { buttonStyles } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import { buttonStyles } from "@/components/ui/button";
 const isPhone = (device: string) => /Android|iPhone/.test(device);
 
 export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
+  const f = useFormat();
+  const t = f.t;
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -22,10 +24,10 @@ export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
     setBusy(id);
     try {
       await api(`/me/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
-      toast("That device is signed out");
+      toast(t("acct.deviceOut"));
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "We couldn't sign that device out. Try again."));
+      toast(errorMessage(err, t("acct.deviceOutFailed")));
     } finally {
       setBusy(null);
     }
@@ -38,7 +40,7 @@ export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
     const res = await fetch("/auth/session?everywhere=1", { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       setBusy(null);
-      toast("We couldn't sign out your other devices. Try again.");
+      toast(t("acct.everywhereFailed"));
       return;
     }
     // This device is signed out too; a full load drops everything personal on the page.
@@ -57,15 +59,15 @@ export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-fg">
                   {s.device}
-                  {s.current && <span className="ml-2 rounded-full bg-tint px-2 py-0.5 text-xs font-bold text-fg">This device</span>}
+                  {s.current && <span className="ml-2 rounded-full bg-tint px-2 py-0.5 text-xs font-bold text-fg">{t("acct.thisDevice")}</span>}
                 </p>
                 <p className="text-sm text-subdued" suppressHydrationWarning>
-                  Signed in {timeAgo(s.createdAt)} · last used {timeAgo(s.lastUsedAt)}
+                  {t("acct.signedInAgo", { ago: f.ago(s.createdAt), used: f.ago(s.lastUsedAt) })}
                 </p>
               </div>
               {!s.current && (
                 <button type="button" disabled={busy !== null} onClick={() => signOutOne(s.id)} className={buttonStyles("outline", "sm")}>
-                  {busy === s.id ? "Signing out…" : "Sign out"}
+                  {busy === s.id ? t("acct.signingOut") : t("menu.signOut")}
                 </button>
               )}
             </li>
@@ -75,24 +77,24 @@ export function DevicesView({ sessions }: { sessions: DeviceSession[] }) {
 
       <section aria-labelledby="everywhere-heading" className="mt-8 rounded-lg bg-surface p-5">
         <h2 id="everywhere-heading" className="text-xl font-bold">
-          Sign out everywhere
+          {t("acct.everywhere")}
         </h2>
         <p className="mt-1 text-sm text-subdued">
-          Ends every session at once, this one included. Use it if your phone was lost or someone else may have signed in.
+          {t("acct.everywhereBody")}
         </p>
         {confirming ? (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" disabled={busy !== null} onClick={everywhere} className={buttonStyles("primary", "sm")}>
               <LogOut className="-ml-1 size-4" aria-hidden />
-              {busy === "all" ? "Signing out…" : "Yes, sign out everywhere"}
+              {busy === "all" ? t("acct.signingOut") : t("acct.everywhereYes")}
             </button>
             <button type="button" onClick={() => setConfirming(false)} className={buttonStyles("ghost", "sm")}>
-              Cancel
+              {t("action.cancel")}
             </button>
           </div>
         ) : (
           <button type="button" onClick={() => setConfirming(true)} className={buttonStyles("outline", "sm", "mt-4")}>
-            Sign out everywhere
+            {t("acct.everywhere")}
           </button>
         )}
       </section>

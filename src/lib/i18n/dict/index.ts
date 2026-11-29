@@ -6,9 +6,10 @@ import { chat } from "./chat";
 import { pages } from "./pages";
 import { selling } from "./selling";
 import { verify } from "./verify";
+import { hub } from "./hub";
 
 // Every area's strings, merged. Add an area here after writing its file.
-const parts = [common, item, profile, browse, chat, pages, selling, verify] as const;
+const parts = [common, item, profile, browse, chat, pages, selling, verify, hub] as const;
 
 type Merge<P extends readonly { en: object }[]> = P extends readonly [infer H extends { en: object }, ...infer R extends readonly { en: object }[]] ? H["en"] & Merge<R> : unknown;
 type AllEn = Merge<typeof parts>;

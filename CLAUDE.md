@@ -94,7 +94,8 @@ src/
     sentry.ts               error-report options and scrubbing
     safe-next.ts            safeNext(): same-site redirect targets only
     pwa.ts                  the service worker, push on this device (enablePush, disablePush), forgetThisDevice()
-    i18n/                   messages.ts (en/fr/sw dictionaries, translate), server.ts (getLocale, getT), client.tsx (useT)
+    i18n/                   messages.ts (shell strings, translate), dict/* (one en/fr/sw file per area), format.ts (prices,
+                            times, categories in the reader's language), server.ts (getT, getFormat), client.tsx (useT, useFormat)
     low-data*.ts(x)         low-data mode: server decision, provider + useLowData, the shared cookie name
     photos.ts               thumbOf(), photoSrcSet() for uploaded photos
     og.tsx                  link-preview images (ImageResponse)
@@ -164,7 +165,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 13. **Say what it is.** Marketplace words, not music words: "Post an ad", "Sell", "Saved items", "Shops", "Chat". Cards are products (4:3, price first, bookmark save), shops are storefronts (square logo), never round "artist" portraits or play-style buttons.
 11. **Layouts inside `<main>` use container queries** (`@3xl/main:`, `@4xl/main:` …), never `md:`/`lg:`/`xl:`. The chat panel narrows the pane, so the viewport is the wrong ruler. Viewport breakpoints are only for shell visibility (`lg:hidden`, mobile nav).
 12. Base element styles live in `@layer base` and custom classes in `@layer components` in `globals.css`, so utilities can always override them. Don't add unlayered element rules.
-14. **Text goes through `t()`** in the shell, menus, search, account and settings (`useT()` in client components, `getT()` in server ones). New keys go in all three dictionaries in `lib/i18n/messages.ts` (English is the fallback). Mark French and Swahili as drafts until reviewed.
+14. **Every word people read goes through `t()`** (`useT()` in client components, `getT()` in server ones; pass `me.locale` when you have it). Prices, times and category names go through `useFormat()` / `getFormat()`, not `lib/format.ts` (that one is English, for link previews). New keys go in all three languages of the area's file in `lib/i18n/dict/` (English is required and is the fallback). Mark French and Swahili as drafts until reviewed. Staff pages (`/admin`) and text the API writes stay English.
 15. **Uploaded photos render through `Photo`** (or `thumbOf()` where small), so low-data mode reaches them. Avatars, logos and photo strips always use the thumbnail.
 
 ## Content and honesty rules
@@ -186,7 +187,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 ## Roadmap hooks (not built yet)
 
 - **A live SMS account.** The API texts codes through Africa's Talking or Twilio once configured; a development API shows the code on screen.
-- **Translations** for the rest of the app (post wizard, seller hub, chat, listing pages) and a native-speaker review of French and Swahili.
+- **A native-speaker review** of French and Swahili, and translated API messages (errors, trust factors).
 - **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
 - **Plan billing.**
 
