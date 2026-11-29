@@ -6,6 +6,7 @@ import { uploadPhoto } from "@/lib/image";
 import { goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { iconButtonStyles } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 /** The API takes up to 8 photos per listing or product. */
 export const MAX_PHOTOS = 8;
@@ -20,13 +21,14 @@ export function PhotoPicker({
   photos,
   onChange,
   onBusyChange,
-  label = "Photos",
+  label,
 }: {
   photos: string[];
   onChange: (photos: string[]) => void;
   onBusyChange?: (busy: boolean) => void;
   label?: string;
 }) {
+  const t = useT();
   const inputId = useId();
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -53,13 +55,13 @@ export function PhotoPicker({
       } catch (err) {
         if (isUnauthorized(err)) return goToSignIn();
         failed++;
-        setError(errorMessage(err, "We couldn't upload that photo. Try a JPG or PNG."));
+        setError(errorMessage(err, t("photos.uploadFailed")));
       } finally {
         setUploading((n) => n - 1);
       }
     }
     onBusyChange?.(false);
-    if (files.length > take.length) setError(`Up to ${MAX_PHOTOS} photos. The first ${take.length - failed} were added.`);
+    if (files.length > take.length) setError(t("photos.tooMany", { max: MAX_PHOTOS, added: take.length - failed }));
   }
 
   function move(i: number) {
@@ -71,22 +73,22 @@ export function PhotoPicker({
   return (
     <div>
       <p className="mb-2 text-sm font-bold text-fg">
-        {label} <span className="font-normal text-subdued">(optional, up to {MAX_PHOTOS})</span>
+        {label ?? t("photos.label")} <span className="font-normal text-subdued">{t("photos.optional", { max: MAX_PHOTOS })}</span>
       </p>
       <ul className="grid grid-cols-3 gap-2 @md/main:grid-cols-4">
         {photos.map((src, i) => (
           <li key={src} className="relative aspect-square overflow-hidden rounded-md bg-tint">
             {/* eslint-disable-next-line @next/next/no-img-element -- uploaded photo, served from /uploads */}
-            <img src={src} alt={i === 0 ? "Cover photo" : `Photo ${i + 1}`} className="size-full object-cover" />
+            <img src={src} alt={i === 0 ? t("photos.coverAlt") : t("photos.alt", { n: i + 1 })} className="size-full object-cover" />
             {i === 0 && (
-              <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-fg">Cover</span>
+              <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-fg">{t("photos.cover")}</span>
             )}
             <div className="absolute right-1 top-1 flex gap-1">
               {i > 0 && (
                 <button
                   type="button"
                   onClick={() => move(i)}
-                  aria-label={i === 1 ? `Make photo ${i + 1} the cover` : `Move photo ${i + 1} earlier`}
+                  aria-label={i === 1 ? t("photos.makeCover", { n: i + 1 }) : t("photos.moveEarlier", { n: i + 1 })}
                   className={iconButtonStyles("sm", "bg-black/70 text-fg")}
                 >
                   <ArrowLeft className="size-4" aria-hidden />
@@ -95,7 +97,7 @@ export function PhotoPicker({
               <button
                 type="button"
                 onClick={() => onChange(photos.filter((p) => p !== src))}
-                aria-label={`Remove photo ${i + 1}`}
+                aria-label={t("photos.remove", { n: i + 1 })}
                 className={iconButtonStyles("sm", "bg-black/70 text-fg")}
               >
                 <X className="size-4" aria-hidden />
@@ -105,7 +107,7 @@ export function PhotoPicker({
         ))}
         {Array.from({ length: uploading }, (_, i) => (
           <li key={`up-${i}`} className="flex aspect-square animate-pulse items-center justify-center rounded-md bg-tint text-sm text-subdued">
-            Uploading…
+            {t("photos.uploading")}
           </li>
         ))}
         {room > 0 && (
@@ -115,7 +117,7 @@ export function PhotoPicker({
               className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-2 text-center shadow-[inset_0_0_0_1px_var(--color-faint)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--color-fg)] has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--color-fg)]"
             >
               <ImagePlus className="size-6 text-subdued" aria-hidden />
-              <span className="text-sm font-semibold">{photos.length === 0 ? "Add photos" : "Add more"}</span>
+              <span className="text-sm font-semibold">{photos.length === 0 ? t("photos.add") : t("photos.addMore")}</span>
               <input
                 id={inputId}
                 type="file"
@@ -135,7 +137,7 @@ export function PhotoPicker({
         )}
       </ul>
       <p className="mt-2 text-sm text-subdued" aria-live="polite">
-        {photos.length === 0 ? "The first photo becomes the cover. Skip them and we generate one." : "The first photo is the cover."}
+        {photos.length === 0 ? t("photos.hintEmpty") : t("photos.hint")}
       </p>
       {error && <p className="mt-1 text-sm text-negative">{error}</p>}
     </div>

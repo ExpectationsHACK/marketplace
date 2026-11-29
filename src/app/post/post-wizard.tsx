@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, FilePlus2, PackagePlus } from "lucide-react";
 import type { Category, Listing, Product } from "@/lib/types";
-import { categories, categoryMeta } from "@/lib/categories";
-import { CURRENCIES, formatPrice } from "@/lib/format";
+import { categories } from "@/lib/categories";
+import { CURRENCIES } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { useSession } from "@/lib/session";
 import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
@@ -22,6 +23,8 @@ const PRODUCT_CATEGORIES = ["Fabric", "Ready to Wear", "Accessories", "Sneakers"
 export function PostWizard({ initialMode }: { initialMode: Mode }) {
   // The page only renders signed in (it redirects otherwise).
   const { me, myShop: storefront } = useSession();
+  const f = useFormat();
+  const { t } = f;
 
   const [mode, setMode] = useState<Mode>(initialMode);
   const [category, setCategory] = useState<Category>("FOR_SALE");
@@ -81,7 +84,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
       }
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't publish this. Check your connection and try again."));
+      setError(errorMessage(err, t("post.publishFailed")));
     } finally {
       setSubmitting(false);
     }
@@ -100,19 +103,19 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
     const isListing = "sellerId" in created;
     return (
       <div className="mx-auto max-w-md">
-        <WizardDone title={isListing ? "Your listing is live" : "Added to your catalog"}>
+        <WizardDone title={isListing ? t("post.liveTitle") : t("post.addedTitle")}>
           <p className="mt-3 text-subdued">
-            “{created.title}” is now on Sokoni. Manage it any time from your seller hub.
+            {t("post.liveBody", { title: created.title })}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href={isListing ? `/listing/${created.id}` : `/s/${storefront?.slug ?? ""}`}
               className={buttonStyles("primary", "md")}
             >
-              {isListing ? "View listing" : "View your shop"}
+              {isListing ? t("post.viewListing") : t("post.viewShop")}
             </Link>
             <button type="button" onClick={reset} className={buttonStyles("outline", "md")}>
-              Post another
+              {t("post.another")}
             </button>
           </div>
         </WizardDone>
@@ -125,22 +128,20 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
       {
         id: "classified" as const,
         icon: FilePlus2,
-        title: "Post a listing",
-        body: "A one-off item, rental, job, service, or gig. Free, and live until it sells or expires.",
+        title: t("post.listingTitle"),
+        body: t("post.listingBody"),
       },
       {
         id: "product" as const,
         icon: PackagePlus,
-        title: "Add a product to your shop",
-        body: storefront
-          ? `Goes straight into ${storefront.name}'s catalog with WhatsApp ordering.`
-          : "You'll need a shop first — it takes about two minutes.",
+        title: t("post.productTitle"),
+        body: storefront ? t("post.productBody", { shop: storefront.name }) : t("post.productNoShop"),
       },
     ];
     return (
       <div className="max-w-2xl">
-        <h1 className="text-[2rem] font-black leading-tight tracking-[-0.03em] sm:text-5xl">What are you posting?</h1>
-        <p className="mt-2 text-subdued">Both live under the same identity and trust score.</p>
+        <h1 className="text-[2rem] font-black leading-tight tracking-[-0.03em] sm:text-5xl">{t("post.what")}</h1>
+        <p className="mt-2 text-subdued">{t("post.whatBody")}</p>
         <ul className="mt-8 space-y-2">
           {options.map(({ id, icon: Icon, title: optionTitle, body }) => (
             <li key={id}>
@@ -168,10 +169,10 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
   if (mode === "product" && !storefront) {
     return (
       <div className="max-w-md">
-        <WizardFrame step={2} total={2} title="Open a shop first" onBack={() => setMode("choose")}>
-          <p className="text-subdued">Products live in a shop catalog. Opening one takes about two minutes.</p>
+        <WizardFrame step={2} total={2} title={t("post.shopFirst")} onBack={() => setMode("choose")}>
+          <p className="text-subdued">{t("post.shopFirstBody")}</p>
           <Link href="/onboarding" className={buttonStyles("primary", "md", "mt-8 w-full")}>
-            Open a shop
+            {t("home.openShop")}
           </Link>
         </WizardFrame>
       </div>
@@ -187,17 +188,17 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
         <WizardFrame
           step={2}
           total={2}
-          title={isListing ? "Post a listing" : `Add to ${storefront?.name}`}
+          title={isListing ? t("post.listingTitle") : t("post.addTo", { shop: storefront?.name ?? "" })}
           onBack={() => setMode("choose")}
         >
           <div className="space-y-6">
             <fieldset>
-              <legend className={labelStyles}>Category</legend>
+              <legend className={labelStyles}>{t("post.category")}</legend>
               <div className="flex flex-wrap gap-2">
                 {isListing
                   ? categories.map((cat) => (
                       <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(cat)} className={chipStyles(category === cat)}>
-                        {categoryMeta[cat].label}
+                        {f.category(cat)}
                       </button>
                     ))
                   : PRODUCT_CATEGORIES.map((cat) => (
@@ -216,7 +217,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
 
             <div>
               <label htmlFor="post-title" className={labelStyles}>
-                Title
+                {t("post.title")}
               </label>
               <input
                 id="post-title"
@@ -224,7 +225,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
                 value={title}
                 maxLength={80}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={isListing ? "e.g. iPhone 13 Pro, 256GB" : "e.g. Premium Ankara — 6 yards"}
+                placeholder={isListing ? t("post.titlePlaceholderListing") : t("post.titlePlaceholderProduct")}
                 aria-invalid={showError(title.trim().length < 3)}
                 className={`${inputStyles} ${fieldHeight}`}
               />
@@ -234,14 +235,14 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
 
             <div>
               <label htmlFor="post-description" className={labelStyles}>
-                Description
+                {t("post.description")}
               </label>
               <textarea
                 id="post-description"
                 rows={5}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Condition, size, what's included, pickup or delivery…"
+                placeholder={t("post.descriptionPlaceholder")}
                 aria-invalid={showError(description.trim().length < 10)}
                 className={`${inputStyles} resize-y py-3`}
               />
@@ -250,7 +251,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
             <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3">
               <div>
                 <label htmlFor="post-currency" className={labelStyles}>
-                  Currency
+                  {t("post.currency")}
                 </label>
                 <select
                   id="post-currency"
@@ -271,7 +272,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
               </div>
               <div>
                 <label htmlFor="post-price" className={labelStyles}>
-                  Price {isListing && <span className="font-normal text-subdued">(optional)</span>}
+                  {t("post.price")} {isListing && <span className="font-normal text-subdued">{t("report.optional")}</span>}
                 </label>
                 <input
                   id="post-price"
@@ -280,7 +281,7 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
                   inputMode="numeric"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  placeholder={isListing ? "Leave blank for “contact for price”" : "0"}
+                  placeholder={isListing ? t("post.pricePlaceholder") : "0"}
                   aria-invalid={showError(!priceOk)}
                   className={`${inputStyles} ${fieldHeight} tabular`}
                 />
@@ -290,13 +291,13 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
             {isListing && (
               <div>
                 <label htmlFor="post-city" className={labelStyles}>
-                  City
+                  {t("post.city")}
                 </label>
                 <input
                   id="post-city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="e.g. Lagos"
+                  placeholder={t("post.cityPlaceholder")}
                   autoComplete="address-level2"
                   aria-invalid={showError(city.trim().length < 2)}
                   className={`${inputStyles} ${fieldHeight}`}
@@ -306,48 +307,48 @@ export function PostWizard({ initialMode }: { initialMode: Mode }) {
 
             {touched && !valid && (
               <p className="text-sm text-negative">
-                Still needed:{" "}
-                {[
-                  title.trim().length < 3 && "a title",
-                  description.trim().length < 10 && "a description (10+ characters)",
-                  !priceOk && (isListing ? "a valid price" : "a price"),
-                  isListing && city.trim().length < 2 && "your city",
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-                .
+                {t("post.stillNeeded", {
+                  items: [
+                    title.trim().length < 3 && t("post.needTitle"),
+                    description.trim().length < 10 && t("post.needDescription"),
+                    !priceOk && (isListing ? t("post.needValidPrice") : t("post.needPrice")),
+                    isListing && city.trim().length < 2 && t("post.needCity"),
+                  ]
+                    .filter(Boolean)
+                    .join(", "),
+                })}
               </p>
             )}
             {error && <p className="text-sm text-negative">{error}</p>}
           </div>
 
           <button type="submit" disabled={submitting || uploading} className={buttonStyles("primary", "md", "mt-10 w-full")}>
-            {submitting ? "Publishing…" : isListing ? "Publish listing" : "Add to catalog"}
+            {submitting ? t("post.publishing") : isListing ? t("post.publish") : t("post.addToCatalog")}
           </button>
         </WizardFrame>
       </form>
 
       {/* Live preview: exactly the card buyers will see in a shelf */}
-      <aside aria-label="Preview" className="hidden @4xl/main:block">
-        <p className="mb-3 text-sm font-bold text-subdued">Preview</p>
+      <aside aria-label={t("post.preview")} className="hidden @4xl/main:block">
+        <p className="mb-3 text-sm font-bold text-subdued">{t("post.preview")}</p>
         <div className="w-60 rounded-card bg-tint p-3">
           <Cover
             seed={title || "preview"}
             image={photos[0]}
-            title={title || "Your listing"}
+            title={title || t("post.previewListing")}
             category={isListing ? category : productCategory}
             className="aspect-square w-full shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
             rounded="rounded-md"
           />
-          <p className="mt-3 line-clamp-2 font-semibold">{title || "Your title appears here"}</p>
-          <p className="tabular mt-1 font-semibold">{formatPrice(priceNumber, currency)}</p>
+          <p className="mt-3 line-clamp-2 font-semibold">{title || t("post.previewTitle")}</p>
+          <p className="tabular mt-1 font-semibold">{f.price(priceNumber, currency)}</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-subdued">
             {me && <TrustRing score={me.trustScore} verified={me.verified} size={14} stroke={2.5} />}
-            {me?.name.split(" ")[0]} · {isListing ? city || "Your city" : storefront?.city.split(",")[0]}
+            {me?.name.split(" ")[0]} · {isListing ? city || t("post.previewCity") : storefront?.city.split(",")[0]}
           </p>
         </div>
         <p className="mt-4 max-w-60 text-sm text-subdued">
-          {photos.length ? "Your first photo is the cover." : "No photo yet, so the cover is generated from your title."}
+          {photos.length ? t("post.coverIsFirst") : t("post.coverGenerated")}
         </p>
       </aside>
     </div>

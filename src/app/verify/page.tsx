@@ -1,8 +1,11 @@
 import type { VerificationStatus } from "@/lib/types";
 import { api, requireSession } from "@/lib/api/server";
 import { VerifyWizard } from "./verify-wizard";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Get verified" };
+export async function generateMetadata() {
+  return { title: (await getT())("verify.pageTitle") };
+}
 
 export default async function VerifyPage() {
   const { me } = await requireSession("/verify");

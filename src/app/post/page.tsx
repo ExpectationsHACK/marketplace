@@ -1,7 +1,10 @@
+import { getT } from "@/lib/i18n/server";
 import { pathWithQuery, requireSession } from "@/lib/api/server";
 import { PostWizard, type Mode } from "./post-wizard";
 
-export const metadata = { title: "Post to Sokoni" };
+export async function generateMetadata() {
+  return { title: (await getT())("top.post") };
+}
 
 export default async function PostPage({ searchParams }: PageProps<"/post">) {
   const params = await searchParams;

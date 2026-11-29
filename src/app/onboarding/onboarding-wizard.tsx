@@ -13,8 +13,10 @@ import { buttonStyles, chipStyles, fieldHeight, inputStyles, labelStyles } from 
 import { WizardDone, WizardFrame } from "@/components/wizard-frame";
 import { WhatsAppGlyph } from "@/components/whatsapp-button";
 import { copyText } from "@/components/library-actions";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const STEP_TITLES = ["Tell us about your shop", "Where should orders go?", "Introduce your shop"];
+const STEP_TITLES: MessageKey[] = ["onboard.step1", "onboard.step2", "onboard.step3"];
 
 function digits(value: string) {
   return value.replace(/\D/g, "");
@@ -32,6 +34,7 @@ function slugify(value: string): string {
 }
 
 export function OnboardingWizard({ existingShop, categories }: { existingShop: Storefront | null; categories: string[] }) {
+  const t = useT();
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
@@ -78,7 +81,7 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
       router.refresh();
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't create your shop. Check your connection and try again."));
+      setError(errorMessage(err, t("onboard.failed")));
     } finally {
       setSubmitting(false);
     }
@@ -88,7 +91,7 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
     const url = `sokoni.africa/s/${created.slug}`;
     return (
       <div className="mx-auto max-w-md">
-        <WizardDone title={`${created.name} is live`}>
+        <WizardDone title={t("onboard.live", { name: created.name })}>
           <button
             type="button"
             onClick={() => copyText(`https://${url}`)}
@@ -96,17 +99,17 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
           >
             <Link2 className="size-4" aria-hidden />
             {url}
-            <span className="sr-only">— copy link</span>
+            <span className="sr-only">— {t("shop.copyLinkSr")}</span>
           </button>
           <p className="mt-4 text-subdued">
-            Share the link anywhere. Customers browse your catalog and order straight into your WhatsApp.
+            {t("onboard.liveBody")}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/post?mode=product" className={buttonStyles("primary", "md")}>
-              Add your first product
+              {t("onboard.firstProduct")}
             </Link>
             <Link href={`/s/${created.slug}`} className={buttonStyles("outline", "md")}>
-              View your shop
+              {t("post.viewShop")}
             </Link>
           </div>
         </WizardDone>
@@ -119,14 +122,14 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
   if (existingShop) {
     return (
       <div className="max-w-xl rounded-lg bg-surface p-6">
-        <h2 className="text-xl font-bold">You already run {existingShop.name}</h2>
-        <p className="mt-2 text-subdued">Each person has one shop, so buyers always know who they&apos;re dealing with.</p>
+        <h2 className="text-xl font-bold">{t("onboard.already", { name: existingShop.name })}</h2>
+        <p className="mt-2 text-subdued">{t("onboard.alreadyBody")}</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/dashboard/storefront" className={buttonStyles("primary", "md")}>
-            Manage your shop
+            {t("onboard.manage")}
           </Link>
           <Link href={`/s/${existingShop.slug}`} className={buttonStyles("outline", "md")}>
-            View your shop
+            {t("post.viewShop")}
           </Link>
         </div>
       </div>
@@ -136,29 +139,29 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
   return (
     <div className="grid grid-cols-1 gap-12 @4xl/main:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
       <form onSubmit={next} noValidate>
-        <WizardFrame step={step + 1} total={3} title={STEP_TITLES[step]} onBack={step > 0 ? () => setStep(step - 1) : undefined}>
+        <WizardFrame step={step + 1} total={3} title={t(STEP_TITLES[step])} onBack={step > 0 ? () => setStep(step - 1) : undefined}>
           {step === 0 && (
             <div className="space-y-6">
               <div>
                 <label htmlFor="shop-name" className={labelStyles}>
-                  Shop name
+                  {t("onboard.name")}
                 </label>
                 <input
                   id="shop-name"
                   autoFocus
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Amara Fabrics & Ankara"
+                  placeholder={t("onboard.namePlaceholder")}
                   aria-invalid={(touched && name.trim().length < 2) || undefined}
                   aria-describedby="shop-name-hint"
                   className={`${inputStyles} ${fieldHeight}`}
                 />
                 <p id="shop-name-hint" className="mt-2 text-sm text-subdued">
-                  Your link will be sokoni.africa/s/<span className="text-fg">{slug}</span>
+                  {t("onboard.link")} sokoni.africa/s/<span className="text-fg">{slug}</span>
                 </p>
               </div>
               <fieldset>
-                <legend className={labelStyles}>What do you sell?</legend>
+                <legend className={labelStyles}>{t("onboard.whatSell")}</legend>
                 <div className="flex flex-wrap gap-2">
                   {categories.map((c) => (
                     <button key={c} type="button" aria-pressed={picked === c} onClick={() => setPicked(c)} className={chipStyles(picked === c)}>
@@ -166,13 +169,13 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
                     </button>
                   ))}
                   <button type="button" aria-pressed={picked === null} onClick={() => setPicked(null)} className={chipStyles(picked === null)}>
-                    Something else
+                    {t("onboard.somethingElse")}
                   </button>
                 </div>
                 {picked === null && (
                   <div className="mt-3">
                     <label htmlFor="shop-category" className="sr-only">
-                      What do you sell?
+                      {t("onboard.whatSell")}
                     </label>
                     <input
                       id="shop-category"
@@ -180,7 +183,7 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
                       value={customCategory}
                       maxLength={60}
                       onChange={(e) => setCustomCategory(e.target.value)}
-                      placeholder="e.g. Phone accessories"
+                      placeholder={t("onboard.whatSellPlaceholder")}
                       aria-invalid={(touched && customCategory.trim().length < 2) || undefined}
                       className={`${inputStyles} ${fieldHeight}`}
                     />
@@ -189,26 +192,26 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
               </fieldset>
               <div>
                 <label htmlFor="shop-city" className={labelStyles}>
-                  City
+                  {t("post.city")}
                 </label>
                 <input
                   id="shop-city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="e.g. Lagos, Nigeria"
+                  placeholder={t("onboard.cityPlaceholder")}
                   autoComplete="address-level2"
                   aria-invalid={(touched && city.trim().length < 2) || undefined}
                   className={`${inputStyles} ${fieldHeight}`}
                 />
               </div>
-              {touched && !stepValid && <p className="text-sm text-negative">Add your shop name and city to continue.</p>}
+              {touched && !stepValid && <p className="text-sm text-negative">{t("onboard.needNameCity")}</p>}
             </div>
           )}
 
           {step === 1 && (
             <div>
               <label htmlFor="shop-whatsapp" className={labelStyles}>
-                WhatsApp number
+                {t("onboard.whatsapp")}
               </label>
               <input
                 id="shop-whatsapp"
@@ -225,8 +228,8 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
               />
               <p id="whatsapp-hint" className={`mt-2 text-sm ${touched && !phoneOk ? "text-negative" : "text-subdued"}`}>
                 {touched && !phoneOk
-                  ? "Enter the full number, including the country code."
-                  : "Orders and questions land here. We link to it — no API keys, no setup."}
+                  ? t("onboard.whatsappInvalid")
+                  : t("onboard.whatsappHint")}
               </p>
             </div>
           )}
@@ -234,7 +237,7 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
           {step === 2 && (
             <div>
               <label htmlFor="shop-bio" className={labelStyles}>
-                Shop bio <span className="font-normal text-subdued">(optional)</span>
+                {t("onboard.bio")} <span className="font-normal text-subdued">{t("report.optional")}</span>
               </label>
               <textarea
                 id="shop-bio"
@@ -243,7 +246,7 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
                 maxLength={280}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="What you sell, where you deliver, and what makes your shop different."
+                placeholder={t("onboard.bioPlaceholder")}
                 className={`${inputStyles} resize-y py-3`}
               />
               <p className="tabular mt-1.5 text-right text-xs text-subdued">{bio.length}/280</p>
@@ -252,36 +255,36 @@ export function OnboardingWizard({ existingShop, categories }: { existingShop: S
           )}
 
           <button type="submit" disabled={submitting} className={buttonStyles("primary", "md", "mt-10 w-full")}>
-            {submitting ? "Opening your shop…" : step === 2 ? "Open my shop" : "Next"}
+            {submitting ? t("onboard.opening") : step === 2 ? t("onboard.open") : t("action.next")}
           </button>
         </WizardFrame>
       </form>
 
       {/* Live preview: the shop header buyers will see */}
-      <aside aria-label="Preview" className="hidden @4xl/main:block">
-        <p className="mb-3 text-sm font-bold text-subdued">Preview</p>
+      <aside aria-label={t("post.preview")} className="hidden @4xl/main:block">
+        <p className="mb-3 text-sm font-bold text-subdued">{t("post.preview")}</p>
         <div className="overflow-hidden rounded-lg bg-canvas shadow-[0_8px_24px_rgb(0_0_0/0.5)] ring-1 ring-line">
           <div className="relative h-40 transition-colors duration-500" style={{ backgroundColor: seedColor(slug) }}>
             <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/50" />
             <div className="absolute bottom-4 left-5 right-5 flex items-end gap-4">
               <div className="size-20 shrink-0">
-                <ShopArt seed={slug} name={name || "Your shop"} className="shadow-[0_4px_24px_rgb(0_0_0/0.5)]" />
+                <ShopArt seed={slug} name={name || t("onboard.previewShop")} className="shadow-[0_4px_24px_rgb(0_0_0/0.5)]" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold">Shop</p>
-                <p className="truncate text-3xl font-black tracking-[-0.03em]">{name || "Your shop name"}</p>
+                <p className="text-sm font-semibold">{t("shop.label")}</p>
+                <p className="truncate text-3xl font-black tracking-[-0.03em]">{name || t("onboard.previewName")}</p>
               </div>
             </div>
           </div>
           <div className="p-5">
             <p className="text-sm text-subdued">
-              {category || "What you sell"}
+              {category || t("onboard.previewSell")}
               {city && ` · ${city}`}
             </p>
-            <p className="mt-3 line-clamp-3 text-sm text-subdued">{bio || "Your bio appears here."}</p>
+            <p className="mt-3 line-clamp-3 text-sm text-subdued">{bio || t("onboard.previewBio")}</p>
             <span className={buttonStyles("white", "sm", "pointer-events-none mt-5")} aria-hidden>
               <WhatsAppGlyph className="size-4" />
-              Order on WhatsApp
+              {t("product.order")}
             </span>
           </div>
         </div>

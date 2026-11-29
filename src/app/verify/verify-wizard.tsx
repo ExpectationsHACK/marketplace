@@ -13,11 +13,13 @@ import { buttonStyles, inputStyles, labelStyles } from "@/components/ui/button";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { WizardDone, WizardFrame } from "@/components/wizard-frame";
 import { DevCode } from "@/components/dev-code";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const BENEFITS = [
-  { icon: VerifiedBadgeIcon, text: "A blue verified badge on your listings, shop, and profile" },
-  { icon: Search, text: "Higher placement in search and category browsing" },
-  { icon: Lock, text: "Your documents are used only to confirm it's you, never shown to buyers" },
+const BENEFITS: { icon: (props: { className?: string }) => React.ReactNode; text: MessageKey }[] = [
+  { icon: VerifiedBadgeIcon, text: "verify.benefitBadge" },
+  { icon: Search, text: "verify.benefitSearch" },
+  { icon: Lock, text: "verify.benefitPrivate" },
 ];
 
 function VerifiedBadgeIcon({ className }: { className?: string }) {
@@ -25,9 +27,9 @@ function VerifiedBadgeIcon({ className }: { className?: string }) {
 }
 
 const STEPS = [
-  { key: "phone", title: "Confirm your phone number", icon: Smartphone },
-  { key: "id", title: "Upload a government ID", icon: FileUp },
-  { key: "selfie", title: "Take a quick selfie", icon: ScanFace },
+  { key: "phone", title: "verify.stepPhone" as MessageKey, icon: Smartphone },
+  { key: "id", title: "verify.stepId" as MessageKey, icon: FileUp },
+  { key: "selfie", title: "verify.stepSelfie" as MessageKey, icon: ScanFace },
 ] as const;
 
 function maskPhone(phone: string) {
@@ -40,13 +42,14 @@ interface Picked {
 }
 
 export function VerifyWizard({ initial, meId, phone }: { initial: VerificationStatus; meId: string; phone: string }) {
+  const t = useT();
   const router = useRouter();
   const [status, setStatus] = useState(initial);
   const [step, setStep] = useState(initial.phoneVerified ? 1 : 0);
   const [codeSent, setCodeSent] = useState<OtpSent | null>(null);
   const [code, setCode] = useState("");
-  const [idFile, setIdFile] = useState<Picked | null>(initial.hasIdDocument ? { name: "ID document uploaded" } : null);
-  const [selfie, setSelfie] = useState<Picked | null>(initial.hasSelfie ? { name: "Selfie uploaded" } : null);
+  const [idFile, setIdFile] = useState<Picked | null>(initial.hasIdDocument ? { name: t("verify.idUploaded") } : null);
+  const [selfie, setSelfie] = useState<Picked | null>(initial.hasSelfie ? { name: t("verify.selfieUploaded") } : null);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,11 +69,11 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
   }
 
   async function sendCode() {
-    const sent = await call(() => api<OtpSent>("/me/verification/phone/request", { method: "POST" }), "We couldn't send a code. Try again.");
+    const sent = await call(() => api<OtpSent>("/me/verification/phone/request", { method: "POST" }), t("verify.sendFailed"));
     if (sent) {
       setCodeSent(sent);
       setCode("");
-      toast("Code sent");
+      toast(t("verify.codeSent"));
     }
   }
 
@@ -84,7 +87,7 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
     if (step === 0 && !status.phoneVerified) {
       const confirmed = await call(
         () => api<VerificationStatus>("/me/verification/phone/confirm", { method: "POST", body: { code } }),
-        "That code didn't work. Check it and try again.",
+        t("verify.codeFailed"),
       );
       if (!confirmed) return;
       setStatus(confirmed);
@@ -99,7 +102,7 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
     const submitted = await call(
       () =>
         api<VerificationStatus>("/me/verification/submit", { method: "POST" }),
-      "We couldn't submit your documents. Try again.",
+      t("verify.submitFailed"),
     );
     if (submitted) {
       setStatus(submitted);
@@ -108,13 +111,13 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
   }
 
   const benefits = (
-    <aside aria-label="Why verify" className="h-fit rounded-lg bg-surface p-6">
-      <h2 className="text-lg font-bold">What verification gets you</h2>
+    <aside aria-label={t("verify.why")} className="h-fit rounded-lg bg-surface p-6">
+      <h2 className="text-lg font-bold">{t("verify.whatYouGet")}</h2>
       <ul className="mt-4 space-y-4">
         {BENEFITS.map(({ icon: Icon, text }) => (
           <li key={text} className="flex gap-3">
             <Icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
-            <span className="text-subdued">{text}</span>
+            <span className="text-subdued">{t(text)}</span>
           </li>
         ))}
       </ul>
@@ -126,14 +129,13 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
       <div className="grid grid-cols-1 gap-12 @4xl/main:grid-cols-[minmax(0,1fr)_22rem]">
         <div>
           <VerifiedBadge size={64} label={null} />
-          <h1 className="mt-6 text-[2rem] font-black leading-tight tracking-[-0.03em] sm:text-5xl">You&apos;re verified</h1>
+          <h1 className="mt-6 text-[2rem] font-black leading-tight tracking-[-0.03em] sm:text-5xl">{t("verify.done")}</h1>
           <p className="mt-3 max-w-xl text-subdued">
-            Your phone, ID, and selfie have been checked. Buyers see the blue badge next to your name on every listing, your shop,
-            and your profile.
+            {t("verify.doneBody")}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={`/profile/${meId}`} className={buttonStyles("primary", "md")}>
-              View your profile
+              {t("verify.viewProfile")}
             </Link>
           </div>
         </div>
@@ -145,13 +147,12 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
   if (status.status === "PENDING") {
     return (
       <div className="mx-auto max-w-md">
-        <WizardDone title="Submitted for review">
+        <WizardDone title={t("verify.submitted")}>
           <p className="mt-3 text-subdued">
-            A moderator checks your ID and selfie, usually within 24 hours. The badge appears on your listings and shop as soon as
-            you&apos;re approved.
+            {t("verify.submittedBody")}
           </p>
           <Link href="/dashboard" className={buttonStyles("primary", "md", "mt-8")}>
-            Back to seller hub
+            {t("verify.backToHub")}
           </Link>
         </WizardDone>
       </div>
@@ -163,12 +164,12 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
   return (
     <div className="grid grid-cols-1 gap-12 @4xl/main:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
       <div>
-        <h1 className="mb-10 text-[2rem] font-black leading-tight tracking-[-0.03em] sm:text-5xl">Get verified</h1>
+        <h1 className="mb-10 text-[2rem] font-black leading-tight tracking-[-0.03em] sm:text-5xl">{t("verify.pageTitle")}</h1>
         {status.status === "REJECTED" && (
           <div className="mb-8 rounded-lg bg-surface p-4">
-            <p className="font-bold">Your last submission wasn&apos;t approved</p>
+            <p className="font-bold">{t("verify.rejected")}</p>
             <p className="mt-1 text-sm text-subdued">
-              {status.reviewNote ?? "The photos couldn't be matched. Try again with clear, well-lit pictures."}
+              {status.reviewNote ?? t("verify.rejectedBody")}
             </p>
           </div>
         )}
@@ -176,26 +177,26 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
           <WizardFrame
             step={step + 1}
             total={STEPS.length}
-            title={current.title}
+            title={t(current.title)}
             onBack={step > 0 ? () => setStep(step - 1) : undefined}
           >
             {current.key === "phone" &&
               (status.phoneVerified ? (
                 <p className="flex items-center gap-2 font-semibold">
                   <CircleCheck className="size-5 text-accent" aria-hidden />
-                  {maskPhone(phone)} is confirmed
+                  {t("verify.phoneConfirmed", { phone: maskPhone(phone) })}
                 </p>
               ) : !codeSent ? (
                 <div>
-                  <p className="text-subdued">We&apos;ll text a 6-digit code to {maskPhone(phone)}.</p>
+                  <p className="text-subdued">{t("verify.willText", { phone: maskPhone(phone) })}</p>
                   <button type="button" onClick={sendCode} disabled={busy} className={buttonStyles("outline", "md", "mt-6")}>
-                    {busy ? "Sending…" : "Send code"}
+                    {busy ? t("state.sending") : t("signin.sendCode")}
                   </button>
                 </div>
               ) : (
                 <div>
                   <label htmlFor="verify-code" className={labelStyles}>
-                    6-digit code
+                    {t("signin.code")}
                   </label>
                   <input
                     id="verify-code"
@@ -210,11 +211,11 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
                     className={`${inputStyles} tabular h-14 text-center text-2xl font-bold tracking-[0.5em]`}
                   />
                   <p id="code-hint" className={`mt-2 text-sm ${touched && code.length !== 6 ? "text-negative" : "text-subdued"}`}>
-                    {touched && code.length !== 6 ? "Enter all 6 digits." : `Sent by SMS to ${maskPhone(phone)}.`}
+                    {touched && code.length !== 6 ? t("signin.codeInvalid") : t("verify.sentTo", { phone: maskPhone(phone) })}
                   </p>
                   {codeSent.devCode && <DevCode code={codeSent.devCode} />}
                   <button type="button" onClick={sendCode} disabled={busy} className="mt-3 text-sm font-bold text-fg hover:underline">
-                    Resend code
+                    {t("verify.resend")}
                   </button>
                 </div>
               ))}
@@ -225,8 +226,8 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
                 kind="id-document"
                 icon={FileUp}
                 accept="image/jpeg,image/png,image/webp,application/pdf"
-                prompt="National ID, passport, or driver's licence"
-                hint="A clear photo or PDF, all four corners visible."
+                prompt={t("verify.idPrompt")}
+                hint={t("verify.idHint")}
                 picked={idFile}
                 onPick={setIdFile}
                 invalid={touched && !idFile}
@@ -240,8 +241,8 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
                 icon={Camera}
                 accept="image/jpeg,image/png,image/webp"
                 capture="user"
-                prompt="Take or upload a selfie"
-                hint="Face the camera in good light. We match it to your ID photo."
+                prompt={t("verify.selfiePrompt")}
+                hint={t("verify.selfieHint")}
                 picked={selfie}
                 onPick={setSelfie}
                 invalid={touched && !selfie}
@@ -252,13 +253,13 @@ export function VerifyWizard({ initial, meId, phone }: { initial: VerificationSt
             {(current.key === "id" || current.key === "selfie") && (
               <p className="mt-4 flex items-center gap-2 text-sm text-subdued">
                 <Lock className="size-4 shrink-0" aria-hidden />
-                Stored privately. Only Sokoni&apos;s verification team can open it.
+                {t("verify.private")}
               </p>
             )}
 
             {(current.key !== "phone" || status.phoneVerified || codeSent) && (
               <button type="submit" disabled={busy} className={buttonStyles("primary", "md", "mt-10 w-full")}>
-                {busy ? "One moment…" : step === STEPS.length - 1 ? "Submit for review" : "Next"}
+                {busy ? t("state.oneMoment") : step === STEPS.length - 1 ? t("verify.submit") : t("action.next")}
               </button>
             )}
           </WizardFrame>
@@ -292,6 +293,7 @@ function FilePick({
   onPick: (file: Picked | null) => void;
   invalid: boolean;
 }) {
+  const t = useT();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -304,7 +306,7 @@ function FilePick({
       onPick({ name: file.name });
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't upload that file. Try a JPG, PNG or PDF under 5 MB."));
+      setError(errorMessage(err, t("verify.uploadFailed")));
     } finally {
       setUploading(false);
     }
@@ -320,9 +322,9 @@ function FilePick({
       >
         <Icon className="size-8 text-fg" strokeWidth={1.5} aria-hidden />
         <span className="font-bold" aria-live="polite">
-          {uploading ? "Uploading…" : (picked?.name ?? prompt)}
+          {uploading ? t("photos.uploading") : (picked?.name ?? prompt)}
         </span>
-        <span className="text-sm text-subdued">{picked ? "Tap to choose a different file" : hint}</span>
+        <span className="text-sm text-subdued">{picked ? t("verify.chooseDifferent") : hint}</span>
         <input
           id={id}
           type="file"
@@ -338,7 +340,7 @@ function FilePick({
         />
       </label>
       {error && <p className="mt-2 text-sm text-negative">{error}</p>}
-      {!error && invalid && <p className="mt-2 text-sm text-negative">Choose a file to continue.</p>}
+      {!error && invalid && <p className="mt-2 text-sm text-negative">{t("verify.chooseFile")}</p>}
     </div>
   );
 }
