@@ -5,21 +5,17 @@ import { X } from "lucide-react";
 import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { buttonStyles, iconButtonStyles, inputStyles, labelStyles } from "@/components/ui/button";
 
-const REASONS = [
-  { id: "scam", label: "Looks like a scam" },
-  { id: "prohibited", label: "Prohibited item or service" },
-  { id: "wrong-category", label: "Wrong category" },
-  { id: "duplicate", label: "Posted more than once" },
-  { id: "offensive", label: "Offensive or abusive" },
-  { id: "other", label: "Something else" },
-] as const;
+const REASONS = ["scam", "prohibited", "wrong-category", "duplicate", "offensive", "other"] as const;
 
 /** "Report listing": a reason and optional details, sent to the trust team. */
 export function ReportDialog({ listingId, open, onClose }: { listingId: string; open: boolean; onClose: () => void }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
-  const [reason, setReason] = useState<(typeof REASONS)[number]["id"] | null>(null);
+  const [reason, setReason] = useState<(typeof REASONS)[number] | null>(null);
   const [details, setDetails] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +30,7 @@ export function ReportDialog({ listingId, open, onClose }: { listingId: string; 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!reason) {
-      setError("Choose what's wrong with this listing.");
+      setError(t("report.choose"));
       return;
     }
     setSending(true);
@@ -44,16 +40,16 @@ export function ReportDialog({ listingId, open, onClose }: { listingId: string; 
         method: "POST",
         body: { reason, ...(details.trim() ? { details: details.trim() } : {}) },
       });
-      toast("Thanks — our trust team will review this listing");
+      toast(t("report.thanks"));
       onClose();
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
       if (err instanceof ApiError && err.status === 409) {
-        toast("You've already reported this listing");
+        toast(t("report.already"));
         onClose();
         return;
       }
-      setError(errorMessage(err, "We couldn't send your report. Try again."));
+      setError(errorMessage(err, t("report.failed")));
     } finally {
       setSending(false);
     }
@@ -69,35 +65,35 @@ export function ReportDialog({ listingId, open, onClose }: { listingId: string; 
       <form onSubmit={submit} className="p-6">
         <div className="flex items-start justify-between gap-4">
           <h2 id="report-title" className="text-2xl font-bold tracking-[-0.02em]">
-            Report this listing
+            {t("report.title")}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className={iconButtonStyles("sm", "-mr-2 -mt-1")}>
+          <button type="button" onClick={onClose} aria-label={t("action.close")} className={iconButtonStyles("sm", "-mr-2 -mt-1")}>
             <X className="size-5" aria-hidden />
           </button>
         </div>
-        <p className="mt-2 text-sm text-subdued">Reports are private. The seller isn&apos;t told who sent them.</p>
+        <p className="mt-2 text-sm text-subdued">{t("report.private")}</p>
 
         <fieldset className="mt-5">
-          <legend className={labelStyles}>What&apos;s wrong?</legend>
+          <legend className={labelStyles}>{t("report.whatsWrong")}</legend>
           <div className="space-y-1">
             {REASONS.map((r) => (
-              <label key={r.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-tint">
+              <label key={r} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-tint">
                 <input
                   type="radio"
                   name="reason"
-                  value={r.id}
-                  checked={reason === r.id}
-                  onChange={() => setReason(r.id)}
+                  value={r}
+                  checked={reason === r}
+                  onChange={() => setReason(r)}
                   className="size-4 accent-accent"
                 />
-                {r.label}
+                {t(`report.${r}` as MessageKey)}
               </label>
             ))}
           </div>
         </fieldset>
 
         <label htmlFor="report-details" className={`${labelStyles} mt-5`}>
-          Details <span className="font-normal text-subdued">(optional)</span>
+          {t("report.detailsLabel")} <span className="font-normal text-subdued">{t("report.optional")}</span>
         </label>
         <textarea
           id="report-details"
@@ -105,7 +101,7 @@ export function ReportDialog({ listingId, open, onClose }: { listingId: string; 
           maxLength={1000}
           value={details}
           onChange={(e) => setDetails(e.target.value)}
-          placeholder="What happened? Anything that helps us check."
+          placeholder={t("report.details")}
           className={`${inputStyles} resize-y py-3`}
         />
 
@@ -113,10 +109,10 @@ export function ReportDialog({ listingId, open, onClose }: { listingId: string; 
 
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={onClose} className={buttonStyles("outline", "sm")}>
-            Cancel
+            {t("action.cancel")}
           </button>
           <button type="submit" disabled={sending} className={buttonStyles("primary", "sm")}>
-            {sending ? "Sending…" : "Send report"}
+            {sending ? t("state.sending") : t("report.send")}
           </button>
         </div>
       </form>

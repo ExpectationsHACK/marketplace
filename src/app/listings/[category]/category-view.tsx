@@ -12,6 +12,7 @@ import { pagePad } from "@/components/shelf";
 import { SaveSearchButton } from "@/components/alerts";
 import { NearMeChip } from "@/components/near-me";
 import { SORTS, type Sort } from "./sorts";
+import { useFormat } from "@/lib/i18n/client";
 
 interface Filters {
   city: string | null;
@@ -35,6 +36,10 @@ export function CategoryView({
   results: Page<Listing>;
 }) {
   const meta = categoryMeta[category];
+  const f = useFormat();
+  const { t } = f;
+  const label = f.category(category);
+  const sortLabel = t(SORTS.find((s) => s.id === filters.sort)?.label ?? "sort.newest");
   const filtered = filters.city !== null || filters.verifiedOnly || filters.near !== null;
   const pages = Math.max(1, Math.ceil(results.total / results.limit));
 
@@ -64,14 +69,14 @@ export function CategoryView({
       </div>
 
       <header className={`${pagePad} pb-8 pt-16 lg:pt-24`}>
-        <h1 className="text-[clamp(3rem,8vw,6rem)] font-black leading-none tracking-[-0.04em] text-fg">{meta.label}</h1>
+        <h1 className="text-[clamp(3rem,8vw,6rem)] font-black leading-none tracking-[-0.04em] text-fg">{label}</h1>
         <p className="mt-4 text-fg/90">
-          {meta.blurb} · <span className="tabular">{liveCount}</span> live {liveCount === 1 ? "listing" : "listings"}
+          {f.blurb(category)} · {t(liveCount === 1 ? "browse.live" : "browse.liveMany", { count: f.number(liveCount) })}
         </p>
       </header>
 
       <div className={pagePad}>
-        <nav aria-label="Other categories" className="mb-5 flex gap-2 overflow-x-auto [scrollbar-width:none]">
+        <nav aria-label={t("browse.otherCategories")} className="mb-5 flex gap-2 overflow-x-auto [scrollbar-width:none]">
           {categories.map((cat) => (
             <Link
               key={cat}
@@ -79,13 +84,13 @@ export function CategoryView({
               aria-current={cat === category ? "page" : undefined}
               className={chipStyles(cat === category)}
             >
-              {categoryMeta[cat].label}
+              {f.category(cat)}
             </Link>
           ))}
         </nav>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Filter listings" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t("browse.filter")} className="flex flex-wrap gap-2">
             <Link
               href={href({ city: null, ...withoutNear })}
               replace
@@ -93,7 +98,7 @@ export function CategoryView({
               aria-current={allCities ? "true" : undefined}
               className={chipStyles(allCities)}
             >
-              All cities
+              {t("browse.allCities")}
             </Link>
             {cities.map((c) => (
               <Link
@@ -115,7 +120,7 @@ export function CategoryView({
               className={chipStyles(filters.verifiedOnly)}
             >
               <VerifiedBadge size={14} label={null} />
-              Verified sellers
+              {t("browse.verifiedSellers")}
             </Link>
             <NearMeChip
               active={filters.near !== null}
@@ -127,16 +132,16 @@ export function CategoryView({
           {!filters.near && <SaveSearchButton key={`${category}-${filters.city ?? ""}`} category={category} city={filters.city} />}
           <Menu
             // Includes the visible choice ("Newest"), so voice control can find the button by what it shows.
-            label={`Sort listings: ${SORTS.find((s) => s.id === filters.sort)?.label ?? "Newest"}`}
+            label={t("browse.sortLabel", { sort: sortLabel })}
             buttonClassName="inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-semibold text-subdued transition-colors hover:text-fg"
             trigger={
               <>
-                {SORTS.find((s) => s.id === filters.sort)?.label}
+                {sortLabel}
                 <ArrowDownWideNarrow className="size-4" aria-hidden />
               </>
             }
             items={SORTS.filter((s) => s.id !== "distance" || filters.near).map((s) => ({
-              label: s.label,
+              label: t(s.label),
               icon: s.id === filters.sort ? Check : undefined,
               href: href({ sort: s.id }),
             }))}
@@ -147,18 +152,18 @@ export function CategoryView({
         {results.items.length === 0 ? (
           <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-14 text-center">
             <p className="text-xl font-bold">
-              {filtered ? "Nothing matches these filters" : `No ${meta.label.toLowerCase()} listings yet`}
+              {filtered ? t("browse.noMatch") : t("browse.empty", { category: label.toLowerCase() })}
             </p>
             <p className="mt-2 max-w-sm text-subdued">
-              {filtered ? (filters.near ? "Nothing within 25 km of you yet. Try a city, or all cities." : "Try another city, or include unverified sellers.") : "Be the first — it takes about a minute."}
+              {filtered ? (filters.near ? t("browse.noneNear") : t("browse.tryOther")) : t("browse.beFirst")}
             </p>
             {filtered ? (
               <Link href={href({ city: null, verifiedOnly: false, ...withoutNear })} replace scroll={false} className={buttonStyles("outline", "sm", "mt-6")}>
-                Clear filters
+                {t("browse.clear")}
               </Link>
             ) : (
               <Link href="/post?mode=classified" className={buttonStyles("primary", "sm", "mt-6")}>
-                Post a listing
+                {t("browse.post")}
               </Link>
             )}
           </div>
@@ -170,18 +175,16 @@ export function CategoryView({
               ))}
             </div>
             {pages > 1 && (
-              <nav aria-label="Pages" className="mb-8 mt-6 flex items-center justify-center gap-3 text-sm text-subdued">
+              <nav aria-label={t("browse.pages")} className="mb-8 mt-6 flex items-center justify-center gap-3 text-sm text-subdued">
                 {results.page > 1 ? (
                   <Link href={href({ page: results.page - 1 })} className={buttonStyles("outline", "sm")}>
-                    Previous
+                    {t("browse.previous")}
                   </Link>
                 ) : null}
-                <span className="tabular">
-                  Page {results.page} of {pages}
-                </span>
+                <span className="tabular">{t("browse.pageOf", { page: results.page, pages })}</span>
                 {results.page < pages ? (
                   <Link href={href({ page: results.page + 1 })} className={buttonStyles("outline", "sm")}>
-                    Next
+                    {t("browse.next")}
                   </Link>
                 ) : null}
               </nav>

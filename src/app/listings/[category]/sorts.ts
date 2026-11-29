@@ -1,13 +1,16 @@
 // Shared by the server page (to validate ?sort=) and the client view (the sort menu).
 // It lives outside the "use client" file because the server needs the real array.
 
+import type { MessageKey } from "@/lib/i18n/messages";
+
 export type Sort = "newest" | "price-asc" | "price-desc" | "trust" | "distance";
 
-export const SORTS: { id: Sort; label: string }[] = [
-  { id: "newest", label: "Newest" },
-  { id: "price-asc", label: "Price: low to high" },
-  { id: "price-desc", label: "Price: high to low" },
-  { id: "trust", label: "Most trusted seller" },
+// Labels are translation keys (lib/i18n/dict/browse.ts).
+export const SORTS: { id: Sort; label: MessageKey }[] = [
+  { id: "newest", label: "sort.newest" },
+  { id: "price-asc", label: "sort.price-asc" },
+  { id: "price-desc", label: "sort.price-desc" },
+  { id: "trust", label: "sort.trust" },
   // Only offered (and accepted) while "Near me" is on.
-  { id: "distance", label: "Nearest first" },
+  { id: "distance", label: "sort.distance" },
 ];

@@ -5,7 +5,7 @@ import { BadgeCheck, ChevronDown, Clock, MessageCircle, Phone, ShoppingBag, Star
 import type { Listing, Profile, Review, ReviewEligibility, Storefront } from "@/lib/types";
 import { ReviewForm, ReviewReply } from "@/components/review-form";
 import { api, apiOrNull, getSessionOrNull } from "@/lib/api/server";
-import { trustLabel } from "@/lib/format";
+import { getFormat } from "@/lib/i18n/server";
 import { seedColor } from "@/lib/placeholder";
 import { Avatar, ShopArt } from "@/components/ui/cover";
 import { TrustRing } from "@/components/ui/trust-ring";
@@ -21,12 +21,14 @@ const getProfile = cache((id: string) => apiOrNull<Profile>(`/users/${encodeURIC
 
 export async function generateMetadata({ params }: PageProps<"/profile/[id]">) {
   const user = await getProfile((await params).id);
-  return user ? { title: user.name, description: `${user.name} on Sokoni — trust score ${user.trustScore}/100.` } : {};
+  if (!user) return {};
+  const { t } = await getFormat();
+  return { title: user.name, description: t("profile.metaDescription", { name: user.name, score: user.trustScore }) };
 }
 
-function Stars({ rating }: { rating: number }) {
+function Stars({ rating, label }: { rating: number; label: string }) {
   return (
-    <span className="flex items-center gap-0.5" role="img" aria-label={`${rating} out of 5 stars`}>
+    <span className="flex items-center gap-0.5" role="img" aria-label={label}>
       {Array.from({ length: 5 }, (_, i) => (
         <Star key={i} aria-hidden className={`size-4 ${i < rating ? "fill-fg text-fg" : "text-faint"}`} />
       ))}
@@ -51,26 +53,31 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const isMe = user.id === session?.me.id;
   // Who may review is the API's call (only after a real exchange); ask only when it could be yes.
   const eligibility = session && !isMe ? await api<ReviewEligibility>(`/users/${path}/review-eligibility`) : null;
+  const f = await getFormat(session?.me.locale);
+  const { t } = f;
+  const reviewCount = t(userReviews.length === 1 ? "seller.review" : "seller.reviews", { count: userReviews.length });
   const firstName = user.name.split(" ")[0];
-  const since = new Date(user.memberSince).toLocaleDateString("en-US", { year: "numeric", month: "long" });
-  const { label } = trustLabel(user.trustScore);
+  const since = f.date(user.memberSince, { year: "numeric", month: "long" });
+  const { label } = f.trust(user.trustScore);
 
   const signals = [
     {
       icon: BadgeCheck,
-      title: user.verified ? "Identity verified" : "Identity not yet verified",
-      body: user.verified ? "Government ID and selfie checked by Sokoni." : "This seller hasn't completed ID checks.",
+      title: user.verified ? t("profile.idVerified") : t("profile.idNotVerified"),
+      body: user.verified ? t("profile.idVerifiedBody") : t("profile.idNotVerifiedBody"),
       ok: user.verified,
     },
-    { icon: Phone, title: "Phone confirmed", body: "Reachable on the number buyers chat with.", ok: true },
+    { icon: Phone, title: t("profile.phone"), body: t("profile.phoneBody"), ok: true },
     {
       icon: Star,
-      title: userReviews.length ? `${rating.toFixed(1)} from ${userReviews.length} ${userReviews.length === 1 ? "review" : "reviews"}` : "No reviews yet",
-      body: "Left by buyers after a sale.",
+      title: userReviews.length
+        ? t(userReviews.length === 1 ? "profile.ratingFrom" : "profile.ratingFromMany", { rating: rating.toFixed(1), count: userReviews.length })
+        : t("profile.noReviewsYet"),
+      body: t("profile.reviewsBody"),
       ok: userReviews.length > 0,
     },
     ...(user.responseTime
-      ? [{ icon: Clock, title: user.responseTime[0].toUpperCase() + user.responseTime.slice(1), body: "Measured from their replies to buyers over the last six months.", ok: true }]
+      ? [{ icon: Clock, title: user.responseTime[0].toUpperCase() + user.responseTime.slice(1), body: t("profile.responseBody"), ok: true }]
       : []),
   ];
 
@@ -84,29 +91,27 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <>
           {user.verified ? (
             <span className="inline-flex items-center gap-1.5 font-bold">
-              <VerifiedBadge size={16} label={null} /> ID verified
+              <VerifiedBadge size={16} label={null} /> {t("verified.id")}
             </span>
           ) : (
-            <span>Not yet verified</span>
+            <span>{t("profile.notVerified")}</span>
           )}
           <Dot />
-          <span>Member since {since}</span>
+          <span>{t("profile.memberSince", { date: since })}</span>
           <Dot />
-          <span>
-            {userReviews.length} {userReviews.length === 1 ? "review" : "reviews"}
-          </span>
+          <span>{reviewCount}</span>
         </>
       }
       actions={
         <>
           {isMe ? (
             <Link href="/dashboard" className={buttonStyles("primary", "lg")}>
-              Open seller hub
+              {t("profile.openHub")}
             </Link>
           ) : (
             <Link href={`/messages?with=${user.id}`} className={buttonStyles("outline", "lg")}>
               <MessageCircle className="-ml-1 size-5" aria-hidden />
-              Message
+              {t("seller.message")}
             </Link>
           )}
           <ShareButton path={`/profile/${user.id}`} title={user.name} />
@@ -116,17 +121,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       <div className={pagePad}>
         <section aria-labelledby="trust-heading" className="mb-10">
           <h2 id="trust-heading" className="text-2xl font-bold tracking-[-0.02em]">
-            Trust
+            {t("profile.trust")}
           </h2>
           <div className="mt-4 grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-lg bg-line @3xl/main:grid-cols-[18rem_minmax(0,1fr)]">
             <div className="flex items-center gap-5 bg-surface p-6">
               <TrustRing score={user.trustScore} verified={user.verified} size={88} />
               <div>
                 <p className="text-xl font-bold">{label}</p>
-                <p className="mt-1 text-sm text-subdued">Trust score {user.trustScore} out of 100</p>
+                <p className="mt-1 text-sm text-subdued">{t("profile.scoreOf", { score: user.trustScore })}</p>
                 {userReviews.length > 0 && (
                   <p className="tabular mt-2 flex items-center gap-1.5 text-sm font-bold">
-                    <Star className="size-4 fill-fg" aria-hidden /> {rating.toFixed(1)} average
+                    <Star className="size-4 fill-fg" aria-hidden /> {t("profile.average", { rating: rating.toFixed(1) })}
                   </p>
                 )}
               </div>
@@ -145,12 +150,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           </div>
           <details className="group mt-2 max-w-5xl rounded-lg bg-surface">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-bold [&::-webkit-details-marker]:hidden">
-              How this score is worked out
+              {t("profile.how")}
               <ChevronDown className="size-5 text-subdued transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <div className="px-5 pb-5">
               <p className="text-sm text-subdued">
-                Every point comes from something that happened on Sokoni, never from what someone wrote about themselves.
+                {t("profile.howBody")}
               </p>
               <ul className="mt-4 max-w-xl divide-y divide-line">
                 {user.trustFactors.map((f) => (
@@ -162,7 +167,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                   </li>
                 ))}
                 <li className="flex items-center justify-between gap-4 py-2.5 text-sm font-bold">
-                  <span>Trust score</span>
+                  <span>{t("profile.scoreTotal")}</span>
                   <span className="tabular">{user.trustScore}</span>
                 </li>
               </ul>
@@ -170,23 +175,23 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           </details>
           {isMe && !user.verified && (
             <Link href="/verify" className={buttonStyles("primary", "sm", "mt-4")}>
-              Get verified
+              {t("profile.getVerified")}
             </Link>
           )}
         </section>
 
         <section aria-labelledby="reviews-heading" className="mb-10">
           <h2 id="reviews-heading" className="text-2xl font-bold tracking-[-0.02em]">
-            Reviews
+            {t("profile.reviews")}
           </h2>
           {eligibility?.canReview && <ReviewForm userId={user.id} firstName={firstName} invited={invited} />}
           {eligibility?.reason === "NO_CONVERSATION" && (
             <p className="mt-2 text-sm text-subdued">
-              Reviews come from people who&apos;ve dealt with {firstName}: you can leave one after you&apos;ve chatted about a deal.
+              {t("profile.reviewRule", { name: firstName })}
             </p>
           )}
           {userReviews.length === 0 ? (
-            <p className="mt-4 text-subdued">No reviews yet.</p>
+            <p className="mt-4 text-subdued">{t("profile.noReviews")}</p>
           ) : (
             <ul className="mt-4 grid max-w-5xl grid-cols-1 gap-2 @3xl/main:grid-cols-2">
               {userReviews.map((review) => {
@@ -198,17 +203,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                         <Avatar seed={from.id} name={from.name} image={from.avatarUrl} size={32} />
                         <span className="truncate font-bold">{from.name}</span>
                       </Link>
-                      <Stars rating={review.rating} />
+                      <Stars rating={review.rating} label={t("profile.stars", { rating: review.rating })} />
                     </div>
                     {review.verifiedPurchase && (
                       <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-fg">
                         <ShoppingBag className="size-3.5" aria-hidden />
-                        Verified purchase
+                        {t("profile.verifiedPurchase")}
                       </p>
                     )}
                     {review.comment && <p className="mt-3 leading-relaxed text-subdued">{review.comment}</p>}
                     <p className="mt-3 text-xs text-subdued">
-                      {new Date(review.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                      {f.date(review.createdAt, { month: "long", year: "numeric" })}
                     </p>
                     <ReviewReply reviewId={review.id} reply={review.reply} canReply={isMe} />
                   </li>
@@ -219,13 +224,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         </section>
 
         {storefront && (
-          <Shelf title={isMe ? "Your shop" : "Shop"}>
+          <Shelf title={isMe ? t("profile.yourShop") : t("shop.label")}>
             <ShopCard storefront={storefront} />
           </Shelf>
         )}
 
         {activeListings.length > 0 && (
-          <Shelf title="Active listings">
+          <Shelf title={t("profile.activeListings")}>
             {activeListings.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}

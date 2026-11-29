@@ -7,11 +7,15 @@ import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
 import { buttonStyles, inputStyles, labelStyles } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const WORDS = ["", "Poor", "Fair", "Okay", "Good", "Excellent"];
+const WORDS: (MessageKey | null)[] = [null, "review.word1", "review.word2", "review.word3", "review.word4", "review.word5"];
 
 /** "Leave a review": shown only to people who've actually dealt with this person. */
 export function ReviewForm({ userId, firstName, invited = false }: { userId: string; firstName: string; invited?: boolean }) {
+  const t = useT();
+  const word = (n: number) => (WORDS[n] ? t(WORDS[n]!) : "");
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   // Arrived from "marked sold to you": bring the form into view.
@@ -27,7 +31,7 @@ export function ReviewForm({ userId, firstName, invited = false }: { userId: str
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!rating) return setError("Choose a rating from 1 to 5 stars.");
+    if (!rating) return setError(t("review.chooseRating"));
     setBusy(true);
     setError(null);
     try {
@@ -35,11 +39,11 @@ export function ReviewForm({ userId, firstName, invited = false }: { userId: str
         method: "POST",
         body: { rating, ...(comment.trim() ? { comment: comment.trim() } : {}) },
       });
-      toast(`Thanks, your review of ${firstName} is up`);
+      toast(t("review.posted", { name: firstName }));
       router.refresh();
     } catch (err) {
       if (isUnauthorized(err)) return goToSignIn();
-      setError(errorMessage(err, "We couldn't post your review. Try again."));
+      setError(errorMessage(err, t("review.failed")));
     } finally {
       setBusy(false);
     }
@@ -47,9 +51,9 @@ export function ReviewForm({ userId, firstName, invited = false }: { userId: str
 
   return (
     <form ref={formRef} onSubmit={submit} className="mt-4 max-w-2xl rounded-lg bg-surface p-5">
-      <h3 className="font-bold">Review {firstName}</h3>
+      <h3 className="font-bold">{t("review.title", { name: firstName })}</h3>
       <fieldset className="mt-3">
-        <legend className="sr-only">Rating</legend>
+        <legend className="sr-only">{t("review.rating")}</legend>
         <div className="flex items-center gap-1" onMouseLeave={() => setHover(0)}>
           {[1, 2, 3, 4, 5].map((n) => (
             <label key={n} className="cursor-pointer p-0.5" onMouseEnter={() => setHover(n)}>
@@ -61,17 +65,17 @@ export function ReviewForm({ userId, firstName, invited = false }: { userId: str
                 }`}
               />
               <span className="sr-only">
-                {n} {n === 1 ? "star" : "stars"}, {WORDS[n]}
+                {t(n === 1 ? "review.star" : "review.stars", { n, word: word(n) })}
               </span>
             </label>
           ))}
           <span className="ml-2 text-sm text-subdued" aria-hidden>
-            {WORDS[shown]}
+            {word(shown)}
           </span>
         </div>
       </fieldset>
       <label htmlFor="review-comment" className={`${labelStyles} mt-4`}>
-        What was it like? <span className="font-normal text-subdued">(optional)</span>
+        {t("review.comment")} <span className="font-normal text-subdued">{t("report.optional")}</span>
       </label>
       <textarea
         id="review-comment"
@@ -79,12 +83,12 @@ export function ReviewForm({ userId, firstName, invited = false }: { userId: str
         maxLength={1000}
         value={comment}
         onChange={(e) => setComment(e.target.value)}
-        placeholder="Was the item as described? How was the handover?"
+        placeholder={t("review.commentPlaceholder")}
         className={`${inputStyles} resize-y py-3`}
       />
       {error && <p className="mt-2 text-sm text-negative">{error}</p>}
       <button type="submit" disabled={busy} className={buttonStyles("primary", "sm", "mt-4")}>
-        {busy ? "Posting…" : "Post review"}
+        {busy ? t("review.posting") : t("review.submit")}
       </button>
     </form>
   );
@@ -92,6 +96,7 @@ export function ReviewForm({ userId, firstName, invited = false }: { userId: str
 
 /** The reviewed person's public answer; they can write or edit it from their own profile. */
 export function ReviewReply({ reviewId, reply, canReply }: { reviewId: string; reply?: { body: string; at: string }; canReply: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(reply?.body ?? "");
@@ -103,11 +108,11 @@ export function ReviewReply({ reviewId, reply, canReply }: { reviewId: string; r
     setBusy(true);
     try {
       await api(`/reviews/${encodeURIComponent(reviewId)}/reply`, { method: "PUT", body: { body: body.trim() } });
-      toast("Reply posted");
+      toast(t("review.replied"));
       setEditing(false);
       router.refresh();
     } catch (err) {
-      toast(errorMessage(err, "Your reply didn't post. Try again."));
+      toast(errorMessage(err, t("review.replyFailed")));
     } finally {
       setBusy(false);
     }
@@ -117,7 +122,7 @@ export function ReviewReply({ reviewId, reply, canReply }: { reviewId: string; r
     return (
       <form onSubmit={save} className="mt-3">
         <label htmlFor={`reply-${reviewId}`} className="sr-only">
-          Your reply
+          {t("review.replyLabel")}
         </label>
         <textarea
           id={`reply-${reviewId}`}
@@ -126,15 +131,15 @@ export function ReviewReply({ reviewId, reply, canReply }: { reviewId: string; r
           maxLength={1000}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="Thank them, or explain what happened."
+          placeholder={t("review.replyPlaceholder")}
           className={`${inputStyles} resize-y py-2 text-sm`}
         />
         <div className="mt-2 flex gap-2">
           <button type="submit" disabled={busy || !body.trim()} className={buttonStyles("primary", "sm")}>
-            {busy ? "Posting…" : "Post reply"}
+            {busy ? t("review.posting") : t("review.replyPost")}
           </button>
           <button type="button" onClick={() => setEditing(false)} className={buttonStyles("ghost", "sm", "px-2")}>
-            Cancel
+            {t("action.cancel")}
           </button>
         </div>
       </form>
@@ -145,13 +150,13 @@ export function ReviewReply({ reviewId, reply, canReply }: { reviewId: string; r
     <>
       {reply && (
         <div className="mt-3 border-l-2 border-line pl-3">
-          <p className="text-xs font-bold text-subdued">Reply from the seller</p>
+          <p className="text-xs font-bold text-subdued">{t("review.replyFrom")}</p>
           <p className="mt-1 text-sm leading-relaxed text-fg">{reply.body}</p>
         </div>
       )}
       {canReply && (
         <button type="button" onClick={() => setEditing(true)} className="mt-3 text-sm font-bold text-subdued hover:text-fg hover:underline">
-          {reply ? "Edit your reply" : "Reply"}
+          {reply ? t("review.replyEdit") : t("review.reply")}
         </button>
       )}
     </>

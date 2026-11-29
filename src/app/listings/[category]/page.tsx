@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import type { CategoryInfo, Listing, Page } from "@/lib/types";
 import { api } from "@/lib/api/server";
-import { categoryMeta, isCategory } from "@/lib/categories";
+import { isCategory } from "@/lib/categories";
+import { getFormat } from "@/lib/i18n/server";
 import { CategoryView } from "./category-view";
 import { SORTS, type Sort } from "./sorts";
 
@@ -10,8 +11,8 @@ const PAGE_SIZE = 24;
 export async function generateMetadata({ params }: PageProps<"/listings/[category]">) {
   const { category } = await params;
   if (!isCategory(category)) return {};
-  const meta = categoryMeta[category];
-  return { title: meta.label, description: meta.blurb };
+  const f = await getFormat();
+  return { title: f.category(category), description: f.blurb(category) };
 }
 
 export default async function CategoryPage({ params, searchParams }: PageProps<"/listings/[category]">) {
