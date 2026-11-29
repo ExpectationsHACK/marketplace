@@ -7,25 +7,23 @@ import { answerMeetup, proposeMeetup } from "@/lib/chat-store";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
 import { buttonStyles } from "@/components/ui/button";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { INTL_TAG, type MessageKey } from "@/lib/i18n/messages";
 
-const STATUS_COPY: Record<MeetupStatus, string> = {
-  PROPOSED: "Waiting for a reply",
-  ACCEPTED: "Agreed",
-  DECLINED: "Declined",
-  CANCELLED: "Cancelled",
-};
+const status = (s: MeetupStatus) => `meetup.${s}` as MessageKey;
 
 /** In the reader's own clock, e.g. "Sat 25 Oct, 14:00". */
-function when(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+function when(iso: string, tag: string) {
+  return new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
 /** Shown beside every meet-up: Sokoni doesn't check places or people, so say what keeps a meeting safe. */
 export function MeetupSafety({ compact = false }: { compact?: boolean }) {
+  const t = useT();
   return (
     <p className={`mt-3 flex gap-2 text-subdued ${compact ? "text-xs" : "text-sm"}`}>
       <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>Meet in a busy public place, in daylight. Bring someone along, and check the item before you pay.</span>
+      <span>{t("meetup.safety")}</span>
     </p>
   );
 }
@@ -35,6 +33,8 @@ export function MeetupSafety({ compact = false }: { compact?: boolean }) {
  * The other person accepts or declines; either can cancel (before or after it's agreed).
  */
 export function MeetupCard({ message, mine, compact = false }: { message: Message & { meetup: NonNullable<Message["meetup"]> }; mine: boolean; compact?: boolean }) {
+  const t = useT();
+  const tag = INTL_TAG[useLocale()];
   const { meetup } = message;
   const [busy, setBusy] = useState(false);
   const live = meetup.status === "PROPOSED" || meetup.status === "ACCEPTED";
@@ -47,7 +47,7 @@ export function MeetupCard({ message, mine, compact = false }: { message: Messag
     try {
       await answerMeetup(message.conversationId, message.id, status);
     } catch (error) {
-      toast(errorMessage(error, "That didn't go through. Try again."));
+      toast(errorMessage(error, t("error.didntGoThrough")));
     } finally {
       setBusy(false);
     }
@@ -57,10 +57,10 @@ export function MeetupCard({ message, mine, compact = false }: { message: Messag
     <div className={`rounded-lg bg-surface-hi ${compact ? "w-60 p-3" : "w-72 p-4"} ${live ? "" : "opacity-80"}`}>
       <p className="flex items-center gap-1.5 text-xs font-bold text-subdued">
         <CalendarClock className="size-4" aria-hidden />
-        {mine ? "You suggested meeting" : "Suggested meeting"}
+        {mine ? t("meetup.yours") : t("meetup.theirs")}
       </p>
       <p className={`mt-1 font-bold text-fg ${compact ? "text-base" : "text-lg"} ${live ? "" : "line-through decoration-2"}`}>
-        <time dateTime={meetup.at}>{when(meetup.at)}</time>
+        <time dateTime={meetup.at}>{when(meetup.at, tag)}</time>
       </p>
       <p className="mt-0.5 flex items-start gap-1.5 text-sm text-fg">
         <MapPin className="mt-0.5 size-4 shrink-0 text-subdued" aria-hidden />
@@ -69,18 +69,18 @@ export function MeetupCard({ message, mine, compact = false }: { message: Messag
       {meetup.status === "PROPOSED" && !mine && !past ? (
         <div className="mt-3 flex gap-2">
           <button type="button" disabled={busy} onClick={() => answer("ACCEPTED")} className={buttonStyles("primary", "sm", "flex-1")}>
-            Accept
+            {t("offer.accept")}
           </button>
           <button type="button" disabled={busy} onClick={() => answer("DECLINED")} className={buttonStyles("outline", "sm", "flex-1")}>
-            Decline
+            {t("offer.decline")}
           </button>
         </div>
       ) : (
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className={`text-sm font-semibold ${meetup.status === "ACCEPTED" ? "text-fg" : "text-subdued"}`}>{STATUS_COPY[meetup.status]}</span>
+          <span className={`text-sm font-semibold ${meetup.status === "ACCEPTED" ? "text-fg" : "text-subdued"}`}>{t(status(meetup.status))}</span>
           {live && !past && (
             <button type="button" disabled={busy} onClick={() => answer("CANCELLED")} className={buttonStyles("outline", "sm")}>
-              Cancel
+              {t("meetup.cancel")}
             </button>
           )}
         </div>
@@ -101,6 +101,7 @@ function localInput(hoursFromNow: number | "noon") {
 
 /** The composer's "Suggest a meet-up" form. */
 export function MeetupForm({ conversationId, onDone, compact = false }: { conversationId: string; onDone: () => void; compact?: boolean }) {
+  const t = useT();
   const id = useId();
   const [at, setAt] = useState(() => localInput("noon"));
   const [place, setPlace] = useState("");
@@ -116,7 +117,7 @@ export function MeetupForm({ conversationId, onDone, compact = false }: { conver
       await proposeMeetup(conversationId, new Date(at).toISOString(), place.trim());
       onDone();
     } catch (error) {
-      toast(errorMessage(error, "Your suggestion didn't send. Try again."));
+      toast(errorMessage(error, t("meetup.failed")));
     } finally {
       setSending(false);
     }
@@ -125,28 +126,28 @@ export function MeetupForm({ conversationId, onDone, compact = false }: { conver
   const field = "h-10 min-w-0 rounded-full bg-surface-hi px-4 text-fg placeholder:text-hint focus:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-fg)] [color-scheme:dark]";
   return (
     <form onSubmit={submit} className={`flex flex-wrap items-end gap-2 ${compact ? "mt-3" : "border-t border-line px-3 pt-3"}`}>
-      <p className="w-full text-sm font-bold text-fg">Suggest a meet-up</p>
+      <p className="w-full text-sm font-bold text-fg">{t("meetup.suggest")}</p>
       <label className="flex min-w-[11rem] flex-1 flex-col gap-1 text-xs text-subdued" htmlFor={`${id}-at`}>
-        When
+        {t("meetup.when")}
         <input id={`${id}-at`} type="datetime-local" required value={at} min={localInput(1)} onChange={(e) => setAt(e.target.value)} className={field} />
       </label>
       <label className="flex min-w-[11rem] flex-[2] flex-col gap-1 text-xs text-subdued" htmlFor={`${id}-place`}>
-        Where (a public place)
+        {t("meetup.where")}
         <input
           id={`${id}-place`}
           value={place}
           maxLength={120}
           onChange={(e) => setPlace(e.target.value)}
-          placeholder="e.g. Ikeja City Mall, main entrance"
+          placeholder={t("meetup.placeholder")}
           autoComplete="off"
           className={field}
         />
       </label>
       <div className="flex items-center gap-1">
         <button type="submit" disabled={!valid || sending} className={buttonStyles("primary", "sm")}>
-          Suggest
+          {t("meetup.send")}
         </button>
-        <button type="button" onClick={onDone} aria-label="Cancel meet-up" className="flex size-8 items-center justify-center rounded-full text-subdued hover:text-fg">
+        <button type="button" onClick={onDone} aria-label={t("meetup.cancelForm")} className="flex size-8 items-center justify-center rounded-full text-subdued hover:text-fg">
           <X className="size-4" aria-hidden />
         </button>
       </div>

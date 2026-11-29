@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, MessagesSquare, X } from "lucide-react";
 import type { ConversationSummary } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { seedColor } from "@/lib/placeholder";
 import { useSession } from "@/lib/session";
 import { toast } from "@/lib/toast-store";
@@ -28,6 +28,7 @@ import { MeetupCard } from "@/components/chat-meetup";
  */
 export function ChatPanel() {
   const { me } = useSession();
+  const { t } = useFormat();
   const ui = useChatUi();
   const chats = itemChats(useChats(!!me).chats);
   const chat = chats.find((c) => c.id === ui.selectedId) ?? chats[0];
@@ -35,10 +36,10 @@ export function ChatPanel() {
   const visible = ui.panelOpen && panelFits();
 
   return (
-    <aside aria-label="Chat details" className="chat-panel min-h-0 flex-col overflow-hidden rounded-pane bg-canvas">
+    <aside aria-label={t("panel.label")} className="chat-panel min-h-0 flex-col overflow-hidden rounded-pane bg-canvas">
       <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
-        <h2 className="truncate font-bold">{chat ? "Your chat" : "Chats"}</h2>
-        <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close chat details" className={iconButtonStyles("sm")}>
+        <h2 className="truncate font-bold">{chat ? t("panel.yourChat") : t("panel.chats")}</h2>
+        <button type="button" onClick={() => setPanelOpen(false)} aria-label={t("panel.close")} className={iconButtonStyles("sm")}>
           <X className="size-5" aria-hidden />
         </button>
       </div>
@@ -57,14 +58,12 @@ export function ChatPanel() {
             <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface">
               <MessagesSquare className="size-20 text-subdued" strokeWidth={1.25} aria-hidden />
             </div>
-            <h3 className="mt-5 text-2xl font-bold tracking-[-0.02em]">No chats yet</h3>
+            <h3 className="mt-5 text-2xl font-bold tracking-[-0.02em]">{t("panel.noneYet")}</h3>
             <p className="mt-2 text-sm text-subdued">
-              {me
-                ? "Message a seller from any listing to ask about price, condition or delivery."
-                : "Sign in to message sellers and keep your chats in one place."}
+              {me ? t("panel.noneBody") : t("panel.signInBody")}
             </p>
             <Link href={me ? "/search" : "/signin"} className={buttonStyles("outline", "sm", "mt-5")}>
-              {me ? "Browse listings" : "Sign in"}
+              {me ? t("chat.browse") : t("top.signIn")}
             </Link>
           </div>
         )}
@@ -86,6 +85,8 @@ function ChatDetail({
   others: ConversationSummary[];
   focusSignal: number;
 }) {
+  const f = useFormat();
+  const { t } = f;
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const thread = useThread(visible ? chat.id : null)?.thread;
@@ -111,7 +112,7 @@ function ChatDetail({
       await sendMessage(chat.id, myId, body);
     } catch (error) {
       setDraft(body);
-      toast(errorMessage(error, "Your message didn't send. Try again."));
+      toast(errorMessage(error, t("chat.sendFailed")));
     }
   }
 
@@ -132,7 +133,7 @@ function ChatDetail({
           </Link>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="tabular text-2xl font-bold leading-tight">{formatPrice(listing.price, listing.currency)}</p>
+              <p className="tabular text-2xl font-bold leading-tight">{f.price(listing.price, listing.currency)}</p>
               <Link href={`/listing/${listing.id}`} className="mt-1 line-clamp-2 font-semibold hover:underline">
                 {listing.title}
               </Link>
@@ -146,17 +147,17 @@ function ChatDetail({
       <section aria-labelledby="panel-messages" className="rounded-lg bg-surface p-4">
         <div className="flex items-baseline justify-between gap-2">
           <h3 id="panel-messages" className="font-bold">
-            Messages
+            {t("panel.messages")}
           </h3>
           <Link
             href={`/messages?with=${other.id}${chat.listingId ? `&listing=${chat.listingId}` : ""}`}
             className="text-sm font-bold text-subdued hover:text-fg hover:underline"
           >
-            Open chat
+            {t("panel.openChat")}
           </Link>
         </div>
         <ul className="mt-3 space-y-2">
-          {recent.length === 0 && <li className="text-sm text-subdued">No messages yet. Say hello.</li>}
+          {recent.length === 0 && <li className="text-sm text-subdued">{t("panel.noMessages")}</li>}
           {recent.map((m) => {
             const mine = m.senderId === myId;
             if (m.offer) {
@@ -189,28 +190,28 @@ function ChatDetail({
         </ul>
         {!chat.canReply ? (
           <p className="mt-3 text-sm text-subdued">
-            {chat.blockedByMe ? "You blocked this person. Unblock them from the chat to reply." : "You can't reply to this conversation."}
+            {chat.blockedByMe ? t("panel.blockedByMe") : t("panel.cantReply")}
           </p>
         ) : (
         <>
         <ChatTools chat={chat} meId={myId} onPick={(text) => { setDraft(text); inputRef.current?.focus(); }} compact />
         <form onSubmit={send} className="mt-3 flex items-center gap-2">
           <label htmlFor="panel-reply" className="sr-only">
-            Reply to {other.name}
+            {t("panel.replyTo", { name: other.name })}
           </label>
           <input
             id="panel-reply"
             ref={inputRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Write a reply…"
+            placeholder={t("panel.replyPlaceholder")}
             autoComplete="off"
             className="h-10 min-w-0 flex-1 rounded-full bg-surface-hi px-4 text-sm text-fg placeholder:text-hint focus:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-fg)]"
           />
           <button
             type="submit"
             disabled={!draft.trim()}
-            aria-label="Send reply"
+            aria-label={t("panel.sendReply")}
             className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:scale-[1.04] disabled:opacity-40"
           >
             <ArrowUp className="size-5" strokeWidth={2.5} aria-hidden />
@@ -224,8 +225,8 @@ function ChatDetail({
             variant="outline"
             size="sm"
             className="mt-3 w-full"
-            label="Continue on WhatsApp"
-            message={`Hi ${other.name.split(" ")[0]}, following up on "${listing.title}" from Sokoni.`}
+            label={t("panel.continueWa")}
+            message={t("panel.waFollowUp", { name: other.name.split(" ")[0], title: listing.title })}
           />
         )}
       </section>
@@ -234,7 +235,7 @@ function ChatDetail({
         <div className="relative h-20" style={{ backgroundColor: seedColor(other.id) }}>
           <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/50" aria-hidden />
           <h3 id="panel-seller" className="absolute bottom-3 left-4 font-bold">
-            {listing?.sellerId === myId ? "About the buyer" : "About the seller"}
+            {listing?.sellerId === myId ? t("panel.aboutBuyer") : t("panel.aboutSeller")}
           </h3>
         </div>
         <div className="p-4">
@@ -242,7 +243,7 @@ function ChatDetail({
             <Avatar seed={other.id} name={other.name} image={other.avatarUrl} size={40} />
             <span className="flex min-w-0 items-center gap-1.5 font-bold">
               <span className="truncate">{other.name}</span>
-              {other.verified && <VerifiedBadge size={16} label="ID verified" />}
+              {other.verified && <VerifiedBadge size={16} label={t("verified.id")} />}
             </span>
           </Link>
           <div className="mt-4">
@@ -257,7 +258,7 @@ function ChatDetail({
       {others.length > 0 && (
         <section aria-labelledby="panel-others" className="rounded-lg bg-surface p-4">
           <h3 id="panel-others" className="font-bold">
-            Your other chats
+            {t("panel.others")}
           </h3>
           <ul className="mt-3">
             {others.map((c) => {
@@ -272,8 +273,8 @@ function ChatDetail({
                   >
                     {l && <Cover seed={l.id} image={l.images[0]} title={l.title} category={l.category} className="size-12 shrink-0" decorative />}
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{l?.title ?? "Chat"}</span>
-                      <span className="block truncate text-xs text-subdued">with {who.name}</span>
+                      <span className="block truncate text-sm font-semibold">{l?.title ?? t("panel.chat")}</span>
+                      <span className="block truncate text-xs text-subdued">{t("panel.withName", { name: who.name })}</span>
                     </span>
                   </button>
                 </li>

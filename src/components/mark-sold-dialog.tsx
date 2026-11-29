@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { BuyerCandidate, Listing } from "@/lib/types";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
-import { timeAgo } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
 import { toast } from "@/lib/toast-store";
 import { Avatar } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
@@ -17,6 +17,8 @@ const ELSEWHERE = "";
  * or someone else. Naming the buyer lets them leave a verified-purchase review.
  */
 export function MarkSoldDialog({ listing, onClose, onDone }: { listing: Listing | null; onClose: () => void; onDone: () => void }) {
+  const f = useFormat();
+  const { t } = f;
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [buyers, setBuyers] = useState<BuyerCandidate[] | null>(null);
@@ -50,11 +52,11 @@ export function MarkSoldDialog({ listing, onClose, onDone }: { listing: Listing 
     try {
       await api(`/listings/${encodeURIComponent(listing.id)}/sold`, { method: "POST", body: choice ? { buyerId: choice } : {} });
       const buyer = buyers?.find((b) => b.id === choice);
-      toast(buyer ? `Marked sold to ${buyer.name}` : "Marked as sold");
+      toast(buyer ? t("sold.markedTo", { name: buyer.name }) : t("sold.marked"));
       onDone();
       onClose();
     } catch (error) {
-      toast(errorMessage(error, "That didn't work. Try again."));
+      toast(errorMessage(error, t("error.didntWork")));
     } finally {
       setBusy(false);
     }
@@ -65,14 +67,14 @@ export function MarkSoldDialog({ listing, onClose, onDone }: { listing: Listing 
       {listing && (
         <div className="p-6">
           <h2 id={`${id}-title`} className="text-xl font-bold tracking-[-0.01em]">
-            Who bought it?
+            {t("sold.who")}
           </h2>
           <p className="mt-1 text-sm text-subdued">{listing.title}</p>
           <fieldset className="mt-5">
-            <legend className="sr-only">Buyer</legend>
+            <legend className="sr-only">{t("sold.buyer")}</legend>
             {buyers === null ? (
               <p className="text-sm text-subdued" aria-busy="true">
-                Loading the people you chatted with…
+                {t("sold.loadingBuyers")}
               </p>
             ) : (
               <ul className="space-y-1">
@@ -84,9 +86,9 @@ export function MarkSoldDialog({ listing, onClose, onDone }: { listing: Listing 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1 font-semibold">
                           <span className="truncate">{b.name}</span>
-                          {b.verified && <VerifiedBadge size={14} label="ID verified" />}
+                          {b.verified && <VerifiedBadge size={14} label={t("verified.id")} />}
                         </span>
-                        <span className="block text-xs text-subdued">Last message {timeAgo(b.lastMessageAt)}</span>
+                        <span className="block text-xs text-subdued">{t("sold.lastMessage", { when: f.ago(b.lastMessageAt) })}</span>
                       </span>
                     </label>
                   </li>
@@ -94,19 +96,19 @@ export function MarkSoldDialog({ listing, onClose, onDone }: { listing: Listing 
                 <li>
                   <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-tint has-[:checked]:bg-tint-hi">
                     <input type="radio" name={`${id}-buyer`} value={ELSEWHERE} checked={choice === ELSEWHERE} onChange={() => setChoice(ELSEWHERE)} className="accent-[var(--color-accent)]" />
-                    <span className="font-semibold">Someone else, or not through Sokoni</span>
+                    <span className="font-semibold">{t("sold.elsewhere")}</span>
                   </label>
                 </li>
               </ul>
             )}
           </fieldset>
-          <p className="mt-4 text-sm text-subdued">The buyer you pick can leave you a review marked as a verified purchase. They&apos;ll get a notification.</p>
+          <p className="mt-4 text-sm text-subdued">{t("sold.explain")}</p>
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" onClick={onClose} className={buttonStyles("ghost", "sm")}>
-              Cancel
+              {t("action.cancel")}
             </button>
             <button type="button" disabled={busy || buyers === null} onClick={confirm} className={buttonStyles("primary", "sm")}>
-              Mark as sold
+              {t("sold.markAsSold")}
             </button>
           </div>
         </div>

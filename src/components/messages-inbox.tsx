@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, MessagesSquare, ShieldCheck } from "lucide-react";
-import { formatPrice } from "@/lib/format";
+import { useFormat, useLocale } from "@/lib/i18n/client";
+import { INTL_TAG } from "@/lib/i18n/messages";
 import { useSession } from "@/lib/session";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
@@ -15,8 +16,8 @@ import { BlockedNotice, ChatMenu, MessageWarning } from "@/components/chat-safet
 import { ChatTools, OfferCard } from "@/components/chat-offers";
 import { MeetupCard } from "@/components/chat-meetup";
 
-function stamp(iso: string) {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function stamp(iso: string, tag: string) {
+  return new Date(iso).toLocaleString(tag, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /**
@@ -25,6 +26,9 @@ function stamp(iso: string) {
  */
 export function MessagesInbox({ withUser, listingId }: { withUser?: string; listingId?: string }) {
   const { me } = useSession();
+  const f = useFormat();
+  const { t } = f;
+  const tag = INTL_TAG[useLocale()];
   const { status, chats } = useChats(!!me);
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
   const [mobileThread, setMobileThread] = useState(false);
@@ -45,7 +49,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
         setActiveId(c.id);
         setMobileThread(true);
       })
-      .catch((error) => toast(errorMessage(error, "We couldn't open that chat. Try again.")))
+      .catch((error) => toast(errorMessage(error, t("chat.openFailed"))))
       .finally(() => setOpening(false));
   }, [withUser, listingId, me]);
 
@@ -77,19 +81,19 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
         thread.scrollTop = thread.scrollHeight - fromBottom;
       });
     } catch (error) {
-      toast(errorMessage(error, "We couldn't load earlier messages. Try again."));
+      toast(errorMessage(error, t("chat.earlierFailed")));
     }
   }
 
   if (status === "idle" || status === "loading" || opening) {
-    return <div className="h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] animate-pulse rounded-lg bg-surface" role="status" aria-busy aria-label="Loading your chats" />;
+    return <div className="h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] animate-pulse rounded-lg bg-surface" role="status" aria-busy aria-label={t("chat.loading")} />;
   }
 
   if (status === "error" && chats.length === 0) {
     return (
       <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-16 text-center">
-        <p className="text-xl font-bold">We couldn&apos;t load your chats</p>
-        <p className="mt-1 text-subdued">Check your connection — we&apos;ll keep trying.</p>
+        <p className="text-xl font-bold">{t("chat.loadFailed")}</p>
+        <p className="mt-1 text-subdued">{t("chat.loadFailedBody")}</p>
       </div>
     );
   }
@@ -98,10 +102,10 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
     return (
       <div className="flex flex-col items-center rounded-lg bg-surface px-6 py-16 text-center">
         <MessagesSquare className="size-12 text-subdued" strokeWidth={1.25} aria-hidden />
-        <p className="mt-4 text-xl font-bold">No conversations yet</p>
-        <p className="mt-1 text-subdued">Message a seller from any listing and the thread lands here.</p>
+        <p className="mt-4 text-xl font-bold">{t("chat.none")}</p>
+        <p className="mt-1 text-subdued">{t("chat.noneBody")}</p>
         <Link href="/search" className={buttonStyles("primary", "sm", "mt-6")}>
-          Browse listings
+          {t("chat.browse")}
         </Link>
       </div>
     );
@@ -119,14 +123,14 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
       await sendMessage(active.id, me.id, body);
     } catch (error) {
       setDraft(body);
-      toast(errorMessage(error, "Your message didn't send. Try again."));
+      toast(errorMessage(error, t("chat.sendFailed")));
     }
   }
 
   return (
     <div className="grid h-[min(46rem,calc(100dvh-13rem))] min-h-[28rem] grid-cols-1 overflow-hidden rounded-lg bg-surface @3xl/main:grid-cols-[20rem_minmax(0,1fr)]">
       <ul
-        aria-label="Conversations"
+        aria-label={t("chat.conversations")}
         className={`pane-scroll min-h-0 overflow-y-auto border-line p-2 @3xl/main:border-r ${mobileThread ? "hidden @3xl/main:block" : ""}`}
       >
         {chats.map((c) => {
@@ -149,11 +153,11 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className={`truncate font-semibold ${selected ? "text-accent" : "text-fg"}`}>{person.name}</span>
-                    {c.unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
+                    {c.unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label={t("chat.unread")} />}
                   </span>
                   <span className="block truncate text-sm text-subdued">
                     {c.listing ? `${c.listing.title} · ` : ""}
-                    {c.lastMessage?.body ?? "New conversation"}
+                    {c.lastMessage?.body ?? t("chat.new")}
                   </span>
                 </span>
               </button>
@@ -163,7 +167,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
       </ul>
 
       <section
-        aria-label={other ? `Conversation with ${other.name}` : "Conversation"}
+        aria-label={other ? t("chat.with", { name: other.name }) : t("chat.conversation")}
         className={`flex min-h-0 flex-col ${mobileThread ? "" : "hidden @3xl/main:flex"}`}
       >
         {active && other ? (
@@ -172,7 +176,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
               <button
                 type="button"
                 onClick={() => setMobileThread(false)}
-                aria-label="Back to conversations"
+                aria-label={t("chat.back")}
                 className={iconButtonStyles("sm", "@3xl/main:hidden")}
               >
                 <ChevronLeft className="size-6" aria-hidden />
@@ -181,7 +185,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                 <Avatar seed={other.id} name={other.name} image={other.avatarUrl} size={40} />
                 <span className="flex min-w-0 items-center gap-1.5 font-bold">
                   <span className="truncate">{other.name}</span>
-                  {other.verified && <VerifiedBadge size={16} label="ID verified" />}
+                  {other.verified && <VerifiedBadge size={16} label={t("verified.id")} />}
                 </span>
               </Link>
               <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -193,7 +197,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                   <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-9 shrink-0" decorative />
                   <span className="min-w-0 text-sm">
                     <span className="block truncate font-semibold">{listing.title}</span>
-                    <span className="tabular block text-subdued">{formatPrice(listing.price, listing.currency)}</span>
+                    <span className="tabular block text-subdued">{f.price(listing.price, listing.currency)}</span>
                   </span>
                 </Link>
               )}
@@ -204,20 +208,20 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
             <div ref={threadRef} className="pane-scroll min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4 sm:px-4">
               <p className="mx-auto mb-4 flex max-w-md items-start gap-2 rounded-md bg-tint px-3 py-2 text-xs text-subdued">
                 <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden />
-                Meet in a public place and check the item before you pay. Sokoni will never ask for a code or your card PIN in chat.
+                {t("chat.safetyNote")}
               </p>
               {threadState?.hasEarlier && (
                 <div className="flex justify-center pb-2">
                   <button type="button" onClick={showEarlier} disabled={threadState.loadingEarlier} className={buttonStyles("outline", "sm")}>
-                    {threadState.loadingEarlier ? "Loading…" : "Load earlier messages"}
+                    {threadState.loadingEarlier ? t("state.loading") : t("chat.loadEarlier")}
                   </button>
                 </div>
               )}
               {threadState?.status === "ready" && messages.length === 0 && (
-                <p className="py-6 text-center text-sm text-subdued">Say hello — ask about condition, pickup, or delivery.</p>
+                <p className="py-6 text-center text-sm text-subdued">{t("chat.sayHello")}</p>
               )}
               {threadState?.status === "error" && (
-                <p className="py-6 text-center text-sm text-subdued">We couldn&apos;t load these messages. We&apos;ll keep trying.</p>
+                <p className="py-6 text-center text-sm text-subdued">{t("chat.threadFailed")}</p>
               )}
               {messages.map((m) => {
                 const mine = m.senderId === me?.id;
@@ -245,7 +249,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
                     >
                       <p className="whitespace-pre-line break-words">{m.body}</p>
                       <p className={`mt-1 text-[0.6875rem] ${mine ? "text-black/65" : "text-subdued"}`} suppressHydrationWarning>
-                        {pending ? "Sending…" : stamp(m.createdAt)}
+                        {pending ? t("state.sending") : stamp(m.createdAt, tag)}
                       </p>
                     </div>
                     {!mine && <MessageWarning warnings={m.warnings} />}
@@ -261,21 +265,21 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
             {me && <ChatTools chat={active} meId={me.id} onPick={setDraft} />}
             <form onSubmit={onSend} className="flex items-center gap-2 p-3">
               <label htmlFor="message-draft" className="sr-only">
-                Message {other.name}
+                {t("chat.messageTo", { name: other.name })}
               </label>
               <input
                 id="message-draft"
                 value={draft}
                 maxLength={2000}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Message ${other.name.split(" ")[0]}…`}
+                placeholder={t("chat.placeholder", { name: other.name.split(" ")[0] })}
                 autoComplete="off"
                 className="h-11 flex-1 rounded-full bg-surface-hi px-4 text-fg placeholder:text-hint focus:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-fg)]"
               />
               <button
                 type="submit"
                 disabled={!draft.trim()}
-                aria-label="Send message"
+                aria-label={t("chat.send")}
                 className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform duration-100 hover:scale-[1.04] hover:bg-accent-hi disabled:opacity-40 disabled:hover:scale-100"
               >
                 <ArrowUp className="size-5" strokeWidth={2.5} aria-hidden />
@@ -285,7 +289,7 @@ export function MessagesInbox({ withUser, listingId }: { withUser?: string; list
             )}
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center p-6 text-subdued">Pick a conversation</div>
+          <div className="flex flex-1 items-center justify-center p-6 text-subdued">{t("chat.pick")}</div>
         )}
       </section>
     </div>

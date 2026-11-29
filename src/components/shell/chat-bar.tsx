@@ -10,6 +10,7 @@ import { Cover } from "@/components/ui/cover";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 import { SaveButton } from "@/components/library-actions";
 import { WhatsAppButton } from "@/components/whatsapp-button";
+import { useT } from "@/lib/i18n/client";
 
 function ago(iso: string) {
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -26,6 +27,7 @@ function ago(iso: string) {
  */
 export function ChatBar() {
   const router = useRouter();
+  const t = useT();
   const { me } = useSession();
   const ui = useChatUi();
   const { status, chats: all } = useChats(!!me);
@@ -35,7 +37,7 @@ export function ChatBar() {
   const listing = chat?.listing;
   const other = chat?.withUser;
   const last = chat?.lastMessage;
-  const lastFrom = last ? (last.senderId === me?.id ? "You" : other?.name.split(" ")[0]) : "";
+  const lastFrom = last ? (last.senderId === me?.id ? t("bar.you") : other?.name.split(" ")[0]) : "";
   const whatsapp = chat?.whatsappNumber;
   const loading = !!me && (status === "idle" || status === "loading");
   const threadHref = other ? `/messages?with=${other.id}${chat?.listingId ? `&listing=${chat.listingId}` : ""}` : "/messages";
@@ -49,7 +51,7 @@ export function ChatBar() {
   return (
     <>
       <footer
-        aria-label="Your latest chat"
+        aria-label={t("bar.label")}
         className="hidden h-[4.5rem] grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-6 px-2 lg:grid"
       >
         {/* Left: the item */}
@@ -65,7 +67,7 @@ export function ChatBar() {
                 </Link>
                 {other && (
                   <Link href={`/profile/${other.id}`} className="block truncate text-xs text-subdued hover:text-fg hover:underline">
-                    Chat with {other.name}
+                    {t("bar.chatWith", { name: other.name })}
                   </Link>
                 )}
               </div>
@@ -74,7 +76,7 @@ export function ChatBar() {
           ) : loading ? (
             <>
               <span className="size-14 shrink-0 animate-pulse rounded-[4px] bg-surface" aria-hidden />
-              <span className="sr-only">Loading your chats</span>
+              <span className="sr-only">{t("chat.loading")}</span>
             </>
           ) : (
             <>
@@ -82,8 +84,8 @@ export function ChatBar() {
                 <MessagesSquare className="size-6 text-subdued" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{me ? "No chats yet" : "Chat with sellers"}</p>
-                <p className="truncate text-xs text-subdued">{me ? "Message a seller from any listing" : "Sign in to message sellers here"}</p>
+                <p className="truncate text-sm font-semibold">{me ? t("panel.noneYet") : t("bar.chatWithSellers")}</p>
+                <p className="truncate text-xs text-subdued">{me ? t("bar.fromListing") : t("bar.signIn")}</p>
               </div>
             </>
           )}
@@ -100,13 +102,13 @@ export function ChatBar() {
                     <span suppressHydrationWarning>· {ago(last.createdAt)}</span>
                   </>
                 ) : (
-                  "No messages yet — say hello"
+                  t("bar.noMessages")
                 )}
               </p>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={reply} className={buttonStyles("primary", "sm", "h-8")}>
                   <Reply className="-ml-1 size-4" strokeWidth={2.5} aria-hidden />
-                  Reply
+                  {t("bar.reply")}
                 </button>
                 {whatsapp && listing && (
                   <WhatsAppButton
@@ -114,14 +116,14 @@ export function ChatBar() {
                     variant="outline"
                     size="sm"
                     className="h-8"
-                    label="Continue on WhatsApp"
-                    message={`Hi ${other?.name.split(" ")[0] ?? "there"}, following up on "${listing.title}" from Sokoni.`}
+                    label={t("panel.continueWa")}
+                    message={t("panel.waFollowUp", { name: other?.name.split(" ")[0] ?? t("wa.there"), title: listing.title })}
                   />
                 )}
               </div>
             </>
           ) : loading ? null : (
-            <p className="text-sm text-subdued">Ask about price, condition or delivery — your chats show up here.</p>
+            <p className="text-sm text-subdued">{t("bar.prompt")}</p>
           )}
         </div>
 
@@ -129,13 +131,11 @@ export function ChatBar() {
         <div className="flex items-center justify-end gap-2 pr-2">
           {chats.length > 1 && (
             <div className="flex items-center gap-1 text-xs text-subdued">
-              <button type="button" onClick={() => step(-1)} aria-label="Previous chat" className={iconButtonStyles("sm")}>
+              <button type="button" onClick={() => step(-1)} aria-label={t("bar.previous")} className={iconButtonStyles("sm")}>
                 <ChevronLeft className="size-4" aria-hidden />
               </button>
-              <span className="tabular whitespace-nowrap">
-                Chat {index + 1} of {chats.length}
-              </span>
-              <button type="button" onClick={() => step(1)} aria-label="Next chat" className={iconButtonStyles("sm")}>
+              <span className="tabular whitespace-nowrap">{t("bar.position", { n: index + 1, count: chats.length })}</span>
+              <button type="button" onClick={() => step(1)} aria-label={t("bar.next")} className={iconButtonStyles("sm")}>
                 <ChevronRight className="size-4" aria-hidden />
               </button>
             </div>
@@ -149,10 +149,10 @@ export function ChatBar() {
             }`}
           >
             <PanelRight className="size-4" aria-hidden />
-            Chat details
+            {t("bar.details")}
           </button>
           <Link href="/messages" className="whitespace-nowrap text-sm font-semibold text-subdued hover:text-fg hover:underline">
-            All messages
+            {t("bar.all")}
           </Link>
         </div>
       </footer>
@@ -168,12 +168,12 @@ export function ChatBar() {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-fg">{listing.title}</span>
               <span className="block truncate text-xs text-fg/75">
-                {last ? `${lastFrom}: ${last.body}` : `Chat with ${other?.name ?? "the seller"}`}
+                {last ? `${lastFrom}: ${last.body}` : t("bar.chatWith", { name: other?.name ?? t("bar.theSeller") })}
               </span>
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-fg">
               <MessageCircle className="size-4" aria-hidden />
-              Reply
+              {t("bar.reply")}
             </span>
           </Link>
         </div>
