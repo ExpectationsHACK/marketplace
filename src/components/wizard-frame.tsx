@@ -1,6 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { iconButtonStyles } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Spotify's sign-up step: a thin green progress bar, a back chevron,
@@ -19,12 +22,13 @@ export function WizardFrame({
   onBack?: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div>
       <div
         className="h-0.5 w-full rounded-full bg-faint/50"
         role="progressbar"
-        aria-label="Progress"
+        aria-label={t("wizard.progress")}
         aria-valuemin={1}
         aria-valuemax={total}
         aria-valuenow={step}
@@ -36,13 +40,13 @@ export function WizardFrame({
       </div>
       <div className="mt-6 flex items-center gap-2">
         {onBack ? (
-          <button type="button" onClick={onBack} aria-label="Back" className={iconButtonStyles("md", "-ml-3 shrink-0")}>
+          <button type="button" onClick={onBack} aria-label={t("action.back")} className={iconButtonStyles("md", "-ml-3 shrink-0")}>
             <ChevronLeft className="size-7" aria-hidden />
           </button>
         ) : null}
         <div className="min-w-0">
           <p className="text-subdued">
-            Step {step} of {total}
+            {t("wizard.step", { step, total })}
           </p>
           <h2 className="text-xl font-bold tracking-[-0.01em] sm:text-2xl">{title}</h2>
         </div>

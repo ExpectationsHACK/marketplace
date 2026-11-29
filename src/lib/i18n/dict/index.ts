@@ -3,9 +3,10 @@ import { item } from "./item";
 import { profile } from "./profile";
 import { browse } from "./browse";
 import { chat } from "./chat";
+import { pages } from "./pages";
 
 // Every area's strings, merged. Add an area here after writing its file.
-const parts = [common, item, profile, browse, chat] as const;
+const parts = [common, item, profile, browse, chat, pages] as const;
 
 type Merge<P extends readonly { en: object }[]> = P extends readonly [infer H extends { en: object }, ...infer R extends readonly { en: object }[]] ? H["en"] & Merge<R> : unknown;
 type AllEn = Merge<typeof parts>;

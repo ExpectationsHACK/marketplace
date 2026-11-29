@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import type { CategoryInfo, Listing, Product, PublicUser, SearchResult, SearchType, Storefront, TopResult } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+
 import { Cover, ShopArt } from "@/components/ui/cover";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { buttonStyles, chipStyles, iconButtonStyles } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { ShopCard } from "@/components/shop-card";
 import { Shelf, pagePad } from "@/components/shelf";
 import { FollowButton, SaveButton } from "@/components/library-actions";
 import { SaveSearchButton } from "@/components/alerts";
-import { useT } from "@/lib/i18n/client";
+import { useFormat, useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 const TYPE_LABEL: Record<SearchType, MessageKey> = {
@@ -69,7 +69,7 @@ export function SearchView({
             ))}
           </div>
           <div className="mt-10">
-            <Shelf title="Shops" href="/search?type=shops" kind="shops">
+            <Shelf title={t("search.shops")} href="/search?type=shops" kind="shops">
               {browse.shops.map((s) => (
                 <ShopCard key={s.id} storefront={s} />
               ))}
@@ -78,7 +78,7 @@ export function SearchView({
         </section>
       ) : (
         <>
-          <h1 className="sr-only">{q ? `Search results for ${q}` : t(TYPE_LABEL[type])}</h1>
+          <h1 className="sr-only">{q ? t("search.resultsFor", { q }) : t(TYPE_LABEL[type])}</h1>
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <nav aria-label={t("search.resultType")} className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none]">
             {(Object.keys(TYPE_LABEL) as SearchType[]).map((kind) => (
@@ -123,7 +123,7 @@ export function SearchView({
                     ))}
                   </div>
                 ) : (
-                  <EmptyType label="listings" q={q} />
+                  <EmptyType label={t("search.emptyListings")} q={q} />
                 ))}
               {type === "products" &&
                 (products.length ? (
@@ -133,7 +133,7 @@ export function SearchView({
                     ))}
                   </div>
                 ) : (
-                  <EmptyType label="shop products" q={q} />
+                  <EmptyType label={t("search.emptyProducts")} q={q} />
                 ))}
               {type === "shops" &&
                 (shops.length ? (
@@ -143,7 +143,7 @@ export function SearchView({
                     ))}
                   </div>
                 ) : (
-                  <EmptyType label="shops" q={q} />
+                  <EmptyType label={t("search.emptyShops")} q={q} />
                 ))}
               {type === "sellers" &&
                 (sellers.length ? (
@@ -153,7 +153,7 @@ export function SearchView({
                     ))}
                   </div>
                 ) : (
-                  <EmptyType label="sellers" q={q} />
+                  <EmptyType label={t("search.emptySellers")} q={q} />
                 ))}
             </section>
           )}
@@ -164,7 +164,8 @@ export function SearchView({
 }
 
 function EmptyType({ label, q }: { label: string; q: string }) {
-  return <p className="py-10 text-subdued">No {label} match “{q}”. Try All to see other results.</p>;
+  const t = useT();
+  return <p className="py-10 text-subdued">{t("search.emptyType", { label, q })}</p>;
 }
 
 function AllResults({
@@ -182,13 +183,15 @@ function AllResults({
   shops: Storefront[];
   sellers: PublicUser[];
 }) {
+  const f = useFormat();
+  const { t } = f;
   return (
     <>
       <div className="mb-10 grid grid-cols-1 gap-6 @4xl/main:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         {top && (
           <section aria-labelledby="top-result">
             <h2 id="top-result" className="mb-3 text-2xl font-bold tracking-[-0.02em]">
-              Top result
+              {t("search.topResult")}
             </h2>
             <TopResultCard result={top} />
           </section>
@@ -197,7 +200,7 @@ function AllResults({
           <section aria-labelledby="listing-results" className="min-w-0">
             <h2 id="listing-results" className="mb-3 text-2xl font-bold tracking-[-0.02em]">
               <Link href={hrefFor(q, "listings")} className="hover:underline">
-                Listings
+                {t("search.listings")}
               </Link>
             </h2>
             <ul>
@@ -213,11 +216,11 @@ function AllResults({
                       <span className="min-w-0">
                         <span className="block truncate text-fg">{l.title}</span>
                         <span className="flex items-center gap-1 truncate text-sm text-subdued">
-                          {seller.verified && <VerifiedBadge size={13} label="Verified seller" />}
+                          {seller.verified && <VerifiedBadge size={13} label={t("verified.seller")} />}
                           {seller.name} · {l.location.city}
                         </span>
                       </span>
-                      <span className="tabular text-sm text-subdued">{formatPrice(l.price, l.currency)}</span>
+                      <span className="tabular text-sm text-subdued">{f.price(l.price, l.currency)}</span>
                     </Link>
                   </li>
                 );
@@ -228,28 +231,28 @@ function AllResults({
       </div>
 
       {products.length > 0 && (
-        <Shelf title="Shop products" href={hrefFor(q, "products")}>
+        <Shelf title={t("search.products")} href={hrefFor(q, "products")}>
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </Shelf>
       )}
       {shops.length > 0 && (
-        <Shelf title="Shops" href={hrefFor(q, "shops")}>
+        <Shelf title={t("search.shops")} href={hrefFor(q, "shops")}>
           {shops.map((s) => (
             <ShopCard key={s.id} storefront={s} />
           ))}
         </Shelf>
       )}
       {sellers.length > 0 && (
-        <Shelf title="Sellers" href={hrefFor(q, "sellers")}>
+        <Shelf title={t("search.sellers")} href={hrefFor(q, "sellers")}>
           {sellers.map((u) => (
             <PersonCard key={u.id} user={u} />
           ))}
         </Shelf>
       )}
       {listings.length > 4 && (
-        <Shelf title="More listings" href={hrefFor(q, "listings")}>
+        <Shelf title={t("search.moreListings")} href={hrefFor(q, "listings")}>
           {listings.slice(4).map((l) => (
             <ListingCard key={l.id} listing={l} />
           ))}
@@ -260,6 +263,8 @@ function AllResults({
 }
 
 function TopResultCard({ result }: { result: TopResult }) {
+  const f = useFormat();
+  const { t } = f;
   const base = "group relative block rounded-lg bg-surface p-5 transition-colors duration-200 hover:bg-surface-hi";
   const pill = "mt-2 inline-flex rounded-full bg-canvas px-3 py-1 text-sm font-bold text-fg";
   const stretched =
@@ -276,9 +281,9 @@ function TopResultCard({ result }: { result: TopResult }) {
           </Link>
         </h3>
         <p className="tabular mt-1 text-subdued">
-          {formatPrice(listing.price, listing.currency)} · {listing.seller.name}
+          {f.price(listing.price, listing.currency)} · {listing.seller.name}
         </p>
-        <span className={pill}>Listing</span>
+        <span className={pill}>{t("search.tagListing")}</span>
         <div className="absolute bottom-5 right-5">
           <SaveButton listing={listing} variant="corner" />
         </div>
@@ -296,10 +301,10 @@ function TopResultCard({ result }: { result: TopResult }) {
           </Link>
         </h3>
         <p className="tabular mt-1 text-subdued">
-          {formatPrice(product.price, product.currency)}
+          {f.price(product.price, product.currency)}
           {!product.inStock && " · Out of stock"}
         </p>
-        <span className={pill}>Shop product</span>
+        <span className={pill}>{t("search.tagProduct")}</span>
       </article>
     );
   }
@@ -314,10 +319,10 @@ function TopResultCard({ result }: { result: TopResult }) {
           <Link href={`/s/${shop.slug}`} className={`line-clamp-2 ${stretched}`}>
             {shop.name}
           </Link>
-          {shop.isVerified && <VerifiedBadge size={24} label="Verified shop" />}
+          {shop.isVerified && <VerifiedBadge size={24} label={t("verified.shop")} />}
         </h3>
         <p className="mt-1 text-subdued">{shop.city}</p>
-        <span className={pill}>Shop</span>
+        <span className={pill}>{t("search.tagShop")}</span>
         <div className="absolute bottom-5 right-5">
           <FollowButton storefront={shop} />
         </div>
@@ -334,15 +339,16 @@ function TopResultCard({ result }: { result: TopResult }) {
         <Link href={`/profile/${user.id}`} className={stretched}>
           {user.name}
         </Link>
-        {user.verified && <VerifiedBadge size={24} label="ID verified" />}
+        {user.verified && <VerifiedBadge size={24} label={t("verified.id")} />}
       </h3>
-      <p className="mt-1 text-subdued">Trust score {user.trustScore}</p>
-      <span className={pill}>Seller</span>
+      <p className="mt-1 text-subdued">{t("trust.score", { score: user.trustScore })}</p>
+      <span className={pill}>{t("search.tagSeller")}</span>
     </article>
   );
 }
 
 function PersonCard({ user }: { user: PublicUser }) {
+  const t = useT();
   return (
     <article className="group relative rounded-card p-3 transition-colors duration-200 hover:bg-tint">
       <ShopArt seed={user.id} name={user.name} image={user.avatarUrl} className="mb-3 shadow-[0_8px_24px_rgb(0_0_0/0.5)]" />
@@ -353,15 +359,16 @@ function PersonCard({ user }: { user: PublicUser }) {
         >
           {user.name}
         </Link>
-        {user.verified && <VerifiedBadge size={16} label="ID verified" />}
+        {user.verified && <VerifiedBadge size={16} label={t("verified.id")} />}
       </h3>
-      <p className="mt-1 text-sm text-subdued">Seller · Trust {user.trustScore}</p>
+      <p className="mt-1 text-sm text-subdued">{t("search.sellerTrust", { score: user.trustScore })}</p>
     </article>
   );
 }
 
 /** The top-bar search is desktop-only; on phones the search page carries its own field. */
 function MobileSearchField({ q, type }: { q: string; type: SearchType }) {
+  const t = useT();
   const router = useRouter();
   const [value, setValue] = useState(q);
   const [synced, setSynced] = useState(q);
@@ -386,10 +393,10 @@ function MobileSearchField({ q, type }: { q: string; type: SearchType }) {
       className="relative mb-6 lg:hidden"
     >
       <p aria-hidden className="mb-4 text-2xl font-bold">
-        Search
+        {t("search.title")}
       </p>
       <label htmlFor="mobile-search" className="sr-only">
-        Search listings, shops and sellers
+        {t("top.searchLabel")}
       </label>
       <Search className="pointer-events-none absolute bottom-3 left-3 size-6 text-black" aria-hidden />
       <input
@@ -400,13 +407,13 @@ function MobileSearchField({ q, type }: { q: string; type: SearchType }) {
           setValue(e.target.value);
           go(e.target.value);
         }}
-        placeholder="Search phones, rentals, jobs, services…"
+        placeholder={t("top.searchPlaceholder")}
         className="h-12 w-full rounded-[4px] bg-fg pl-12 pr-12 text-base font-semibold text-black placeholder:font-normal placeholder:text-[#555] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
           type="button"
-          aria-label="Clear search"
+          aria-label={t("top.clearSearch")}
           onClick={() => {
             setValue("");
             go("", true);

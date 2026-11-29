@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Bookmark, FilePlus2, PackagePlus, Pin, Plus, Search, Store, X } from "lucide-react";
 import type { Listing } from "@/lib/types";
-import { formatPrice } from "@/lib/format";
+import { useFormat } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { useLibrary, useSession } from "@/lib/session";
 import { useApiData } from "@/lib/api/client";
 import { Cover, SavedArt, ShopLogo } from "@/components/ui/cover";
@@ -36,14 +37,16 @@ function toggleCollapsed() {
   } catch {}
 }
 
-export const LIBRARY_FILTERS: { id: Exclude<Filter, null>; label: string }[] = [
-  { id: "saved", label: "Saved items" },
-  { id: "shops", label: "Shops" },
-  { id: "posts", label: "My ads" },
+export const LIBRARY_FILTERS: { id: Exclude<Filter, null>; label: MessageKey }[] = [
+  { id: "saved", label: "library.filterSaved" },
+  { id: "shops", label: "library.filterShops" },
+  { id: "posts", label: "library.filterPosts" },
 ];
 
 /** Rows for Your Library, shared by the desktop sidebar and the mobile /library page. */
 export function useLibraryRows(filter: Filter, query: string) {
+  const f = useFormat();
+  const { t } = f;
   const library = useLibrary();
   const { me, myShop } = useSession();
   // Your ads load only when that filter is open; everything else came with the page.
@@ -53,7 +56,7 @@ export function useLibraryRows(filter: Filter, query: string) {
     key: `l-${listing.id}`,
     href: `/listing/${listing.id}`,
     title: listing.title,
-    subtitle: `${formatPrice(listing.price, listing.currency)} · ${listing.location.city}`,
+    subtitle: `${f.price(listing.price, listing.currency)} · ${listing.location.city}`,
     art: <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-12" decorative />,
     at,
   }));
@@ -62,7 +65,7 @@ export function useLibraryRows(filter: Filter, query: string) {
     key: `s-${shop.id}`,
     href: `/s/${shop.slug}`,
     title: shop.name,
-    subtitle: `Shop · ${shop.city.split(",")[0]}`,
+    subtitle: t("library.shopRow", { city: shop.city.split(",")[0] }),
     art: <ShopLogo shop={shop} size={48} />,
     at,
   }));
@@ -71,8 +74,8 @@ export function useLibraryRows(filter: Filter, query: string) {
     {
       key: "saved",
       href: "/saved",
-      title: "Saved items",
-      subtitle: `${library.saved.length} saved ${library.saved.length === 1 ? "item" : "items"}`,
+      title: t("library.filterSaved"),
+      subtitle: t(library.saved.length === 1 ? "library.savedCount" : "library.savedCountMany", { count: library.saved.length }),
       art: <SavedArt className="size-12 rounded-[4px]" />,
       pinned: true,
     },
@@ -82,7 +85,7 @@ export function useLibraryRows(filter: Filter, query: string) {
             key: "my-shop",
             href: `/s/${myShop.slug}`,
             title: myShop.name,
-            subtitle: "Your shop",
+            subtitle: t("library.yourShop"),
             art: <ShopLogo shop={myShop} size={48} />,
             pinned: true,
           },
@@ -94,7 +97,7 @@ export function useLibraryRows(filter: Filter, query: string) {
     key: `p-${listing.id}`,
     href: `/listing/${listing.id}`,
     title: listing.title,
-    subtitle: `My ad · ${listing.status === "ACTIVE" ? "Live" : listing.status.toLowerCase()}`,
+    subtitle: t("library.myAd", { status: f.status(listing.status).toLowerCase() }),
     art: <Cover seed={listing.id} image={listing.images[0]} title={listing.title} category={listing.category} className="size-12" decorative />,
   }));
 
@@ -112,6 +115,7 @@ export function useLibraryRows(filter: Filter, query: string) {
 }
 
 export function LibrarySidebar() {
+  const { t } = useFormat();
   const pathname = usePathname();
   const [filter, setFilter] = useState<Filter>(null);
   const [query, setQuery] = useState("");
@@ -120,32 +124,32 @@ export function LibrarySidebar() {
   const myShop = pinned.some((r) => r.key === "my-shop");
 
   return (
-    <aside aria-label="Saved and following" className="hidden min-h-0 flex-col overflow-hidden rounded-pane bg-canvas lg:flex">
+    <aside aria-label={t("sidebar.label")} className="hidden min-h-0 flex-col overflow-hidden rounded-pane bg-canvas lg:flex">
       <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3 collapsed:flex-col collapsed:px-2">
         <button
           type="button"
           onClick={toggleCollapsed}
           className="group/lib flex h-10 items-center gap-3 rounded-full px-2 font-bold text-subdued transition-colors hover:text-fg"
           // Starts with the visible words, so voice control ("click Saved & following") finds it.
-          aria-label="Saved & following: collapse or expand"
+          aria-label={t("sidebar.toggle")}
         >
           <Bookmark className="size-6" strokeWidth={1.75} aria-hidden />
-          <span className="collapsed:hidden">Saved & following</span>
+          <span className="collapsed:hidden">{t("library.title")}</span>
         </button>
         <Menu
-          label="Sell"
+          label={t("sidebar.sell")}
           align="end"
           buttonClassName={`${buttonStyles("tinted", "sm", "h-8 pl-3 pr-4")} collapsed:w-8 collapsed:px-0`}
           trigger={
             <>
               <Plus className="size-4" strokeWidth={2.5} aria-hidden />
-              <span className="collapsed:hidden">Sell</span>
+              <span className="collapsed:hidden">{t("sidebar.sell")}</span>
             </>
           }
           items={[
-            { label: "Post an ad", icon: FilePlus2, href: "/post?mode=classified" },
-            { label: "Add a product to your shop", icon: PackagePlus, href: "/post?mode=product" },
-            ...(myShop ? [] : [{ label: "Open a shop", icon: Store, href: "/onboarding" }]),
+            { label: t("top.post"), icon: FilePlus2, href: "/post?mode=classified" },
+            { label: t("sidebar.addProduct"), icon: PackagePlus, href: "/post?mode=product" },
+            ...(myShop ? [] : [{ label: t("menu.openShop"), icon: Store, href: "/onboarding" }]),
           ]}
         />
       </div>
@@ -154,7 +158,7 @@ export function LibrarySidebar() {
         <div className="collapsed:hidden">
           <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none]">
             {filter && (
-              <button type="button" onClick={() => setFilter(null)} aria-label="Clear filter" className={chipStyles(false, "w-8 justify-center px-0")}>
+              <button type="button" onClick={() => setFilter(null)} aria-label={t("library.clearFilter")} className={chipStyles(false, "w-8 justify-center px-0")}>
                 <X className="size-4" aria-hidden />
               </button>
             )}
@@ -168,7 +172,7 @@ export function LibrarySidebar() {
                   onClick={() => setFilter(filter === f.id ? null : f.id)}
                   className={chipStyles(filter === f.id)}
                 >
-                  {f.label}
+                  {t(f.label)}
                 </button>
               ))}
           </div>
@@ -177,7 +181,7 @@ export function LibrarySidebar() {
               <div className="flex h-8 flex-1 items-center gap-2 rounded-[4px] bg-surface-hi px-2">
                 <Search className="size-4 text-subdued" aria-hidden />
                 <label htmlFor="library-filter" className="sr-only">
-                  Search saved items and shops
+                  {t("sidebar.search")}
                 </label>
                 <input
                   id="library-filter"
@@ -191,12 +195,12 @@ export function LibrarySidebar() {
                       setSearching(false);
                     }
                   }}
-                  placeholder="Search saved items and shops"
+                  placeholder={t("sidebar.search")}
                   className="w-full bg-transparent text-sm text-fg placeholder:text-hint focus:outline-none"
                 />
               </div>
             ) : (
-              <button type="button" onClick={() => setSearching(true)} aria-label="Search saved items and shops" className={iconButtonStyles("sm")}>
+              <button type="button" onClick={() => setSearching(true)} aria-label={t("sidebar.search")} className={iconButtonStyles("sm")}>
                 <Search className="size-4" aria-hidden />
               </button>
             )}
@@ -208,25 +212,25 @@ export function LibrarySidebar() {
         {!signedIn ? (
           <div className="space-y-4 px-2 pt-2 collapsed:hidden">
             <PromptCard
-              title="Keep what you like"
-              body="Sign in to save listings and follow shops — they wait for you here, on any device."
+              title={t("sidebar.signedOutTitle")}
+              body={t("sidebar.signedOutBody")}
               href={`/signin?next=${encodeURIComponent(pathname)}`}
-              cta="Sign in"
+              cta={t("top.signIn")}
             />
           </div>
         ) : isEmpty && !filter ? (
           <div className="space-y-4 px-2 pt-2 collapsed:hidden">
             <PromptCard
-              title="Save listings you like"
-              body="Tap the bookmark on any listing and it waits for you here."
+              title={t("sidebar.saveTitle")}
+              body={t("sidebar.saveBody")}
               href="/listings/FOR_SALE"
-              cta="Browse listings"
+              cta={t("chat.browse")}
             />
             <PromptCard
-              title="Follow shops you trust"
-              body="See new products from sellers you buy from."
+              title={t("sidebar.followTitle")}
+              body={t("sidebar.followBody")}
               href="/search"
-              cta="Find shops"
+              cta={t("sidebar.findShops")}
             />
           </div>
         ) : null}
@@ -248,7 +252,7 @@ export function LibrarySidebar() {
                   <span className="min-w-0 flex-1 collapsed:hidden">
                     <span className={`block truncate font-medium ${active ? "text-accent" : "text-fg"}`}>{row.title}</span>
                     <span className="flex items-center gap-1.5 truncate text-sm text-subdued">
-                      {row.pinned && <Pin className="size-3.5 shrink-0 rotate-45 fill-accent text-accent" aria-label="Pinned" />}
+                      {row.pinned && <Pin className="size-3.5 shrink-0 rotate-45 fill-accent text-accent" aria-label={t("library.pinned")} />}
                       <span className="truncate">{row.subtitle}</span>
                     </span>
                   </span>
@@ -262,9 +266,9 @@ export function LibrarySidebar() {
         )}
         {filter === "posts" && rows.length === 0 && !needle && !loadingPosts && (
           <p className="px-2 py-6 text-sm text-subdued collapsed:hidden">
-            You haven&apos;t posted anything yet.{" "}
+            {t("sidebar.noPosts")}{" "}
             <Link href="/post" className="font-bold text-fg underline-offset-2 hover:underline">
-              Post a listing
+              {t("browse.post")}
             </Link>
           </p>
         )}

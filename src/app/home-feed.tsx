@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Plus, Search, ShieldCheck, Store } from "lucide-react";
 import { InstallBanner } from "@/components/pwa/install";
-import { useT } from "@/lib/i18n/client";
+import { useFormat } from "@/lib/i18n/client";
 import type { CategoryInfo, Listing, Storefront } from "@/lib/types";
 import { useLibrary, useSession } from "@/lib/session";
 import { Cover } from "@/components/ui/cover";
@@ -37,7 +37,8 @@ export function HomeFeed({
   shops: Storefront[];
   categories: CategoryInfo[];
 }) {
-  const t = useT();
+  const f = useFormat();
+  const { t } = f;
   const { myShop } = useSession();
   const library = useLibrary();
   const [hoverTint, setHoverTint] = useState<string | null>(null);
@@ -48,8 +49,8 @@ export function HomeFeed({
   const tiles: Tile[] = categories.map((cat) => ({
     key: cat.key,
     href: `/listings/${cat.key}`,
-    title: cat.label,
-    subtitle: `${cat.liveCount} ${cat.liveCount === 1 ? "listing" : "listings"}`,
+    title: f.category(cat.key),
+    subtitle: t(cat.liveCount === 1 ? "browse.listing" : "browse.listings", { count: f.number(cat.liveCount) }),
     color: cat.color,
     art: <Cover seed={cat.key} title={cat.label} category={cat.key} color={cat.color} className="size-full" rounded="" decorative />,
   }));
@@ -81,8 +82,7 @@ export function HomeFeed({
           {t("home.title")}
         </h1>
         <p className="mt-3 max-w-2xl text-base text-fg/80 sm:text-lg">
-          Classified ads and WhatsApp shops across Nigeria, Ghana and Kenya. Find it, check the seller&apos;s trust score, and
-          chat on WhatsApp or right here.
+          {t("home.lede")}
         </p>
 
         <Link
@@ -90,36 +90,36 @@ export function HomeFeed({
           className="mt-5 flex h-12 items-center gap-3 rounded-full bg-fg px-4 text-[#555] lg:hidden"
         >
           <Search className="size-5 text-black" aria-hidden />
-          Search phones, rentals, jobs, services…
+          {t("top.searchPlaceholder")}
         </Link>
 
         <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-fg">
           <li className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-accent" aria-hidden />
-            A trust score on every seller
+            {t("home.trust")}
           </li>
           <li className="flex items-center gap-2">
             <VerifiedBadge size={18} label={null} />
-            ID-verified sellers
+            {t("home.verified")}
           </li>
           <li className="flex items-center gap-2">
             <WhatsAppGlyph className="size-5" />
-            Order straight on WhatsApp
+            {t("home.whatsapp")}
           </li>
         </ul>
 
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/post" className={buttonStyles("primary", "md")}>
             <Plus className="-ml-1 size-5" strokeWidth={2.5} aria-hidden />
-            Post an ad
+            {t("top.post")}
           </Link>
           <Link href={myShop ? `/s/${myShop.slug}` : "/onboarding"} className={buttonStyles("outline", "md")}>
             <Store className="-ml-1 size-5" aria-hidden />
-            {myShop ? "Your shop" : "Open a shop"}
+            {myShop ? t("home.yourShop") : t("home.openShop")}
           </Link>
         </div>
 
-        <h2 className="mt-10 text-2xl font-bold tracking-[-0.02em]">Shop by category</h2>
+        <h2 className="mt-10 text-2xl font-bold tracking-[-0.02em]">{t("home.byCategory")}</h2>
         <ul className="mt-4 grid grid-cols-2 gap-2 @2xl/main:grid-cols-3" onMouseLeave={() => setHoverTint(null)}>
           {tiles.map((tile) => (
             <li key={tile.key}>
@@ -142,7 +142,7 @@ export function HomeFeed({
         <div className="mt-9">
           {recentlyViewed.length > 0 && (
             <div data-kind="mixed">
-              <Shelf title="Recently viewed">
+              <Shelf title={t("home.recent")}>
                 {recentlyViewed.map((entry) =>
                   entry.kind === "listing" ? (
                     <ListingCard key={`l-${entry.id}`} listing={entry.listing} />
@@ -155,27 +155,27 @@ export function HomeFeed({
           )}
 
           {featured.length > 0 && (
-            <Shelf title="Featured deals" subtitle="Picked from sellers with the highest trust scores" kind="listings">
+            <Shelf title={t("home.featured")} subtitle={t("home.featuredSub")} kind="listings">
               {featured.map((l) => (
                 <ListingCard key={l.id} listing={l} />
               ))}
             </Shelf>
           )}
 
-          <Shelf title="Shops on Sokoni" href="/search?type=shops" kind="shops">
+          <Shelf title={t("home.shops")} href="/search?type=shops" kind="shops">
             {shops.map((s) => (
               <ShopCard key={s.id} storefront={s} />
             ))}
           </Shelf>
 
-          <Shelf title="Just listed" kind="listings">
+          <Shelf title={t("home.fresh")} kind="listings">
             {fresh.slice(0, 10).map((l) => (
               <ListingCard key={l.id} listing={l} />
             ))}
           </Shelf>
 
           {nearby.length > 0 && (
-            <Shelf title={`Near you in ${homeCity}`} href={`/search?q=${encodeURIComponent(homeCity)}`} kind="listings">
+            <Shelf title={t("home.near", { city: homeCity })} href={`/search?q=${encodeURIComponent(homeCity)}`} kind="listings">
               {nearby.map((l) => (
                 <ListingCard key={l.id} listing={l} />
               ))}
@@ -183,7 +183,7 @@ export function HomeFeed({
           )}
 
           {followed.length > 0 && (
-            <Shelf title="Shops you follow" kind="shops">
+            <Shelf title={t("home.followed")} kind="shops">
               {followed.map((s) => (
                 <ShopCard key={s.id} storefront={s} />
               ))}
@@ -191,7 +191,7 @@ export function HomeFeed({
           )}
 
           {hire.length > 0 && (
-            <Shelf title="Services & gigs" href="/listings/SERVICES" kind="listings">
+            <Shelf title={t("home.services")} href="/listings/SERVICES" kind="listings">
               {hire.map((l) => (
                 <ListingCard key={l.id} listing={l} />
               ))}
@@ -203,15 +203,14 @@ export function HomeFeed({
               <div className="flex items-center gap-4">
                 <Store className="size-10 shrink-0 text-accent" strokeWidth={1.5} aria-hidden />
                 <div>
-                  <h2 className="text-xl font-bold text-fg">Selling often? Get a permanent shop.</h2>
+                  <h2 className="text-xl font-bold text-fg">{t("home.shopPitch")}</h2>
                   <p className="mt-1 max-w-prose text-subdued">
-                    Your own link, a product catalog, and orders on WhatsApp — using the identity and trust score you already
-                    have.
+                    {t("home.shopPitchBody")}
                   </p>
                 </div>
               </div>
               <Link href="/onboarding" className={buttonStyles("primary", "md")}>
-                Open a shop
+                {t("home.openShop")}
               </Link>
             </section>
           )}

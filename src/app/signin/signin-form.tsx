@@ -8,13 +8,15 @@ import { buttonStyles, fieldHeight, inputStyles, labelStyles } from "@/component
 import { WizardFrame } from "@/components/wizard-frame";
 import { DevCode } from "@/components/dev-code";
 import { safeNext } from "@/lib/safe-next";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 type Step = "phone" | "code" | "name";
 
-const TITLES: Record<Step, string> = {
-  phone: "What's your phone number?",
-  code: "Enter the code we sent",
-  name: "What should buyers call you?",
+const TITLES: Record<Step, MessageKey> = {
+  phone: "signin.stepPhone",
+  code: "signin.stepCode",
+  name: "signin.stepName",
 };
 
 function digits(value: string) {
@@ -26,6 +28,7 @@ function digits(value: string) {
  * checked by /auth/session, which keeps the session in an httpOnly cookie.
  */
 export function SignInForm({ next }: { next: string }) {
+  const t = useT();
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
   const [sent, setSent] = useState<OtpSent | null>(null);
@@ -44,7 +47,7 @@ export function SignInForm({ next }: { next: string }) {
       setCode("");
       setStep("code");
     } catch (err) {
-      setError(errorMessage(err, "We couldn't send a code. Try again in a moment."));
+      setError(errorMessage(err, t("signin.sendFailed")));
     } finally {
       setBusy(false);
     }
@@ -70,7 +73,7 @@ export function SignInForm({ next }: { next: string }) {
       }
       // A wrong or expired code (400) or too many tries (429): the API's message says which.
       if (step === "name" && err instanceof ApiError && err.status < 500) setStep("code");
-      setError(errorMessage(err, "We couldn't sign you in. Try again."));
+      setError(errorMessage(err, t("signin.failed")));
     }
   }
 
@@ -78,13 +81,13 @@ export function SignInForm({ next }: { next: string }) {
     event.preventDefault();
     if (busy) return;
     if (step === "phone") {
-      if (!phoneOk) return setError("Enter the full number, starting with your country code (like +234).");
+      if (!phoneOk) return setError(t("signin.phoneInvalid"));
       void requestCode();
     } else if (step === "code") {
-      if (code.length !== 6) return setError("Enter all 6 digits.");
+      if (code.length !== 6) return setError(t("signin.codeInvalid"));
       void verify();
     } else {
-      if (name.trim().length < 2) return setError("Tell us your name — buyers and sellers see it.");
+      if (name.trim().length < 2) return setError(t("signin.nameInvalid"));
       void verify();
     }
   }
@@ -96,7 +99,7 @@ export function SignInForm({ next }: { next: string }) {
       <WizardFrame
         step={stepNumber}
         total={step === "name" ? 3 : 2}
-        title={TITLES[step]}
+        title={t(TITLES[step])}
         onBack={
           step === "phone"
             ? undefined
@@ -109,7 +112,7 @@ export function SignInForm({ next }: { next: string }) {
         {step === "phone" && (
           <div>
             <label htmlFor="signin-phone" className={labelStyles}>
-              Phone number
+              {t("signin.phone")}
             </label>
             <input
               id="signin-phone"
@@ -125,7 +128,7 @@ export function SignInForm({ next }: { next: string }) {
               className={`${inputStyles} ${fieldHeight}`}
             />
             <p id="signin-phone-hint" className="mt-2 text-sm text-subdued">
-              We text you a code. It&apos;s also the number buyers reach you on.
+              {t("signin.phoneHint")}
             </p>
           </div>
         )}
@@ -133,7 +136,7 @@ export function SignInForm({ next }: { next: string }) {
         {step === "code" && (
           <div>
             <label htmlFor="signin-code" className={labelStyles}>
-              6-digit code
+              {t("signin.code")}
             </label>
             <input
               id="signin-code"
@@ -147,11 +150,11 @@ export function SignInForm({ next }: { next: string }) {
               className={`${inputStyles} tabular h-14 text-center text-2xl font-bold tracking-[0.5em]`}
             />
             <p id="signin-code-hint" className="mt-2 text-sm text-subdued">
-              Sent by SMS to {phone.trim()}. It expires in {Math.round((sent?.expiresInSeconds ?? 300) / 60)} minutes.
+              {t("signin.codeHint", { phone: phone.trim(), minutes: Math.round((sent?.expiresInSeconds ?? 300) / 60) })}
             </p>
             {sent?.devCode && <DevCode code={sent.devCode} />}
             <button type="button" onClick={() => void requestCode()} disabled={busy} className="mt-3 text-sm font-bold text-fg hover:underline">
-              Send a new code
+              {t("signin.resend")}
             </button>
           </div>
         )}
@@ -159,7 +162,7 @@ export function SignInForm({ next }: { next: string }) {
         {step === "name" && (
           <div>
             <label htmlFor="signin-name" className={labelStyles}>
-              Your name
+              {t("signin.name")}
             </label>
             <input
               id="signin-name"
@@ -168,10 +171,10 @@ export function SignInForm({ next }: { next: string }) {
               maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Amara Chukwu"
+              placeholder={t("signin.namePlaceholder")}
               className={`${inputStyles} ${fieldHeight}`}
             />
-            <p className="mt-2 text-sm text-subdued">New to Sokoni — this creates your account. It shows on your listings and chats.</p>
+            <p className="mt-2 text-sm text-subdued">{t("signin.nameHint")}</p>
           </div>
         )}
 
@@ -182,7 +185,7 @@ export function SignInForm({ next }: { next: string }) {
         )}
 
         <button type="submit" disabled={busy} className={buttonStyles("primary", "md", "mt-10 w-full")}>
-          {busy ? "One moment…" : step === "phone" ? "Send code" : step === "code" ? "Sign in" : "Create account"}
+          {busy ? t("state.oneMoment") : step === "phone" ? t("signin.sendCode") : step === "code" ? t("signin.submit") : t("signin.create")}
         </button>
       </WizardFrame>
     </form>

@@ -9,17 +9,19 @@ import { useUnreadCount } from "@/lib/notification-store";
 import { api, goToSignIn, isUnauthorized } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { toast } from "@/lib/toast-store";
+import { useT } from "@/lib/i18n/client";
 import { buttonStyles, iconButtonStyles } from "@/components/ui/button";
 
 /** The bell in the shell, with an unread count. Signed out, there's nothing to show. */
 export function NotificationBell({ size = "sm" }: { size?: "sm" | "md" }) {
+  const t = useT();
   const { me } = useSession();
   const unread = useUnreadCount(!!me);
   if (!me) return null;
   return (
     <Link
       href="/notifications"
-      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      aria-label={unread ? t("alerts.bellUnread", { count: unread }) : t("alerts.bell")}
       className={iconButtonStyles(size, "relative")}
     >
       <Bell className={size === "sm" ? "size-5" : "size-6"} strokeWidth={1.75} aria-hidden />
@@ -34,6 +36,7 @@ export function NotificationBell({ size = "sm" }: { size?: "sm" | "md" }) {
 
 /** "Save search": new listings that match become notifications. */
 export function SaveSearchButton({ q, category, city, className = "" }: { q?: string; category?: Category; city?: string | null; className?: string }) {
+  const t = useT();
   const { me } = useSession();
   const [saved, setSaved] = useState<SavedSearch | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,10 +50,10 @@ export function SaveSearchButton({ q, category, city, className = "" }: { q?: st
         body: { ...(q ? { q } : {}), ...(category ? { category } : {}), ...(city ? { city } : {}) },
       });
       setSaved(s);
-      toast(`Saved. We'll tell you about new ${s.label} listings.`);
+      toast(t("alerts.saved", { label: s.label }));
     } catch (error) {
       if (isUnauthorized(error)) return goToSignIn();
-      toast(errorMessage(error, "We couldn't save this search. Try again."));
+      toast(errorMessage(error, t("alerts.saveFailed")));
     } finally {
       setBusy(false);
     }
@@ -59,7 +62,7 @@ export function SaveSearchButton({ q, category, city, className = "" }: { q?: st
   return (
     <button type="button" onClick={save} disabled={busy || !!saved} className={buttonStyles("outline", "sm", className)}>
       <BellPlus className="-ml-1 size-4" aria-hidden />
-      {saved ? "Search saved" : busy ? "Saving…" : "Save search"}
+      {saved ? t("alerts.searchSaved") : busy ? t("alerts.saving") : t("alerts.save")}
     </button>
   );
 }

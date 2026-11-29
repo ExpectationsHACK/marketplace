@@ -1,47 +1,48 @@
 import Link from "next/link";
 import { LanguagePicker } from "@/components/language-picker";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const columns = [
+const columns: { title: MessageKey; links: { href: string; label: MessageKey }[] }[] = [
   {
-    title: "Marketplace",
+    title: "footer.marketplace",
     links: [
-      { href: "/listings/FOR_SALE", label: "For Sale" },
-      { href: "/listings/HOUSING", label: "Housing" },
-      { href: "/listings/JOBS", label: "Jobs" },
-      { href: "/listings/SERVICES", label: "Services" },
-      { href: "/search", label: "Browse all" },
+      { href: "/listings/FOR_SALE", label: "cat.FOR_SALE" },
+      { href: "/listings/HOUSING", label: "cat.HOUSING" },
+      { href: "/listings/JOBS", label: "cat.JOBS" },
+      { href: "/listings/SERVICES", label: "cat.SERVICES" },
+      { href: "/search", label: "footer.browseAll" },
     ],
   },
   {
-    title: "Sell",
+    title: "footer.sell",
     links: [
-      { href: "/post", label: "Post a listing" },
-      { href: "/onboarding", label: "Open a shop" },
-      { href: "/dashboard", label: "Seller hub" },
+      { href: "/post", label: "footer.postListing" },
+      { href: "/onboarding", label: "menu.openShop" },
+      { href: "/dashboard", label: "menu.sellerHub" },
     ],
   },
   {
-    title: "Trust & safety",
-    links: [
-      { href: "/verify", label: "Get verified" },
-    ],
+    title: "footer.trust",
+    links: [{ href: "/verify", label: "menu.getVerified" }],
   },
 ];
 
 /** Spotify keeps its footer inside the main pane, below the content. */
-export function SiteFooter() {
+export async function SiteFooter() {
+  const t = await getT();
   return (
     <footer className="px-4 pb-10 pt-12 sm:px-6 @4xl/main:px-8">
       <div className="h-px bg-line" aria-hidden />
       <div className="grid grid-cols-2 gap-x-6 gap-y-10 pt-10 @3xl/main:grid-cols-4">
         {columns.map((col) => (
           <div key={col.title}>
-            <h2 className="font-bold text-fg">{col.title}</h2>
+            <h2 className="font-bold text-fg">{t(col.title)}</h2>
             <ul className="mt-2 space-y-2">
               {col.links.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="text-subdued transition-colors hover:text-fg hover:underline">
-                    {link.label}
+                    {t(link.label)}
                   </Link>
                 </li>
               ))}
@@ -49,10 +50,9 @@ export function SiteFooter() {
           </div>
         ))}
         <div className="col-span-2 @3xl/main:col-span-1">
-          <h2 className="font-bold text-fg">How Sokoni works</h2>
+          <h2 className="font-bold text-fg">{t("footer.how")}</h2>
           <p className="mt-2 max-w-[34ch] text-subdued">
-            One seller identity for one-off listings and an always-on shop. Every seller carries a trust score; you chat on
-            WhatsApp or in Sokoni and meet to buy.
+            {t("footer.howBody")}
           </p>
         </div>
       </div>
@@ -62,7 +62,7 @@ export function SiteFooter() {
           <p>© 2026 Sokoni</p>
           <LanguagePicker showLabel={false} />
         </div>
-        <p>Demo build: every person, shop, listing and chat shown is fictional sample data.</p>
+        <p>{t("footer.demo")}</p>
       </div>
     </footer>
   );
