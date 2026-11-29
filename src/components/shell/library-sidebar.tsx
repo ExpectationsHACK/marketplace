@@ -129,17 +129,17 @@ export function LibrarySidebar() {
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="group/lib flex h-10 items-center gap-3 rounded-full px-2 font-bold text-subdued transition-colors hover:text-fg"
+          className="group/lib flex h-10 min-w-0 items-center gap-3 rounded-full px-2 font-bold text-subdued transition-colors hover:text-fg"
           // Starts with the visible words, so voice control ("click Saved & following") finds it.
           aria-label={t("sidebar.toggle")}
         >
-          <Bookmark className="size-6" strokeWidth={1.75} aria-hidden />
-          <span className="collapsed:hidden">{t("library.title")}</span>
+          <Bookmark className="size-6 shrink-0" strokeWidth={1.75} aria-hidden />
+          <span className="truncate collapsed:hidden">{t("library.title")}</span>
         </button>
         <Menu
           label={t("sidebar.sell")}
           align="end"
-          buttonClassName={`${buttonStyles("tinted", "sm", "h-8 pl-3 pr-4")} collapsed:w-8 collapsed:px-0`}
+          buttonClassName={`${buttonStyles("tinted", "sm", "h-8 shrink-0 pl-3 pr-4")} collapsed:w-8 collapsed:px-0`}
           trigger={
             <>
               <Plus className="size-4" strokeWidth={2.5} aria-hidden />

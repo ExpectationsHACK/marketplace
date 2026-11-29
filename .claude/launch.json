@@ -32,6 +32,18 @@
         "dev"
       ],
       "port": 3010
+    },
+    {
+      "name": "sokoni-dev-4001",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000,
+      "env": {
+        "SOKONI_API_URL": "http://localhost:4001"
+      }
     }
   ]
 }
