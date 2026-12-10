@@ -307,7 +307,7 @@ Full pills with bold labels, a 1.04 scale on hover, a snap back on press, and no
 
 ### Navigation
 - **Top bar:** logo and history arrows over the rail; in the center, the home circle beside the search pill; on the right, "Post an ad" (small green pill with +), the messages icon and the account avatar menu.
-- **Rail ("Saved & following"):** a bookmark-icon header that collapses the rail, a tinted Sell menu, filter chips, then rows with 48px art (rounded squares for items, circles for shops and people) that highlight to white/7%. The current row turns white/10% with a green title. Pinned rows carry a green pin. The rail collapses to a 72px column of art only.
+- **Rail ("Saved & following"):** a bookmark-icon header that collapses the rail (a long translated title truncates; the Sell menu never shrinks), a tinted Sell menu, filter chips, then rows with 48px art (rounded squares for items, circles for shops and people) that highlight to white/7%. The current row turns white/10% with a green title. Pinned rows carry a green pin. The rail collapses to a 72px column of art only.
 - **Mobile:** a sticky header, a white search pill on Home, and a bottom tab bar with 11px labels.
 - **Menus:** #282828, 4px radius, 4px inset padding, 40px rows highlighting to #3e3e3e, 140ms fade-in.
 
