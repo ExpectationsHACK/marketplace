@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import type { Library, MeUser, Storefront } from "@/lib/types";
-import { API_URL, SESSION_COOKIE, clientIp } from "./config";
+import { API_URL, SESSION_COOKIE, clientIp, localeHeader } from "./config";
 import { ApiError } from "./errors";
 
 // Reads for Server Components. Data is live (listings sell, chats move), so
@@ -22,6 +22,7 @@ export async function api<T>(path: string): Promise<T> {
         accept: "application/json",
         ...(withToken && token ? { authorization: `Bearer ${token}` } : {}),
         ...(ip ? { "x-forwarded-for": ip } : {}),
+        ...localeHeader(jar),
       },
       cache: "no-store",
     });

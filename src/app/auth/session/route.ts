@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { API_URL, SESSION_COOKIE, clientIp, fromThisSite } from "@/lib/api/config";
+import { API_URL, SESSION_COOKIE, clientIp, fromThisSite, localeHeader } from "@/lib/api/config";
 import { REFRESH_COOKIE, clearSessionCookies, deviceLabel, endSession, needsRefresh, refreshSession, setSessionCookies } from "@/lib/api/tokens";
 
 // Sign in: trade a phone + one-time code for the API's tokens, and keep them
@@ -15,7 +15,13 @@ export async function POST(request: NextRequest) {
   try {
     upstream = await fetch(`${API_URL}/api/auth/otp/verify`, {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", ...(ip ? { "x-forwarded-for": ip } : {}) },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...(ip ? { "x-forwarded-for": ip } : {}),
+        // "That code is not right" in the language picked here.
+        ...localeHeader(request.cookies),
+      },
       // The device label for "signed-in devices" comes from here, not from the page.
       body: JSON.stringify({ ...sent, device: deviceLabel(request.headers.get("user-agent")) || undefined }),
       cache: "no-store",

@@ -187,7 +187,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 ## Roadmap hooks (not built yet)
 
 - **A live SMS account.** The API texts codes through Africa's Talking or Twilio once configured; a development API shows the code on screen.
-- **A native-speaker review** of French and Swahili, and translated API messages (errors, trust factors).
+- **A native-speaker review** of French and Swahili. The API already translates its errors, trust factors and reply times for the signed-in account's language (or `Accept-Language`); sending the chosen language as `X-Sokoni-Locale` from `lib/api` would cover signed-out visitors who picked one.
 - **DNS/SSL verification** for custom domains. The UI exists, capped at `PENDING`.
 - **Plan billing.**
 

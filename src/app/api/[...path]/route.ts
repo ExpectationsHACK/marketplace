@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { API_URL, SESSION_COOKIE, clientIp, fromThisSite } from "@/lib/api/config";
+import { API_URL, SESSION_COOKIE, clientIp, fromThisSite, localeHeader } from "@/lib/api/config";
 
 // The browser's door to the Sokoni API: /api/* here → /api/* on the Nest
 // server. Same origin for the browser (no CORS), and the access token rides in
@@ -40,6 +40,8 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/[...path]">
   const token = path[0] === "auth" ? undefined : request.cookies.get(SESSION_COOKIE)?.value;
   const ip = clientIp(request.headers);
   if (ip) headers.set("x-forwarded-for", ip);
+  // The language picked here (cookie) wins over the browser's Accept-Language at the API.
+  for (const [name, value] of Object.entries(localeHeader(request.cookies))) headers.set(name, value);
   const body = mutating ? await request.arrayBuffer() : undefined;
   const call = (withToken: boolean) => {
     const sent = new Headers(headers);

@@ -44,6 +44,28 @@
       "env": {
         "SOKONI_API_URL": "http://localhost:4001"
       }
+    },
+    {
+      "name": "sokoni-db",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../Monorepo Backend",
+        "run",
+        "db:start"
+      ],
+      "port": 5433
+    },
+    {
+      "name": "sokoni-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../Monorepo Backend",
+        "run",
+        "start:dev"
+      ],
+      "port": 4000
     }
   ]
 }

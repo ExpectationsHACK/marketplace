@@ -1,4 +1,5 @@
 import "server-only";
+import { LOCALE_COOKIE, isLocale } from "@/lib/i18n/messages";
 
 // Where the Nest API lives. Only this server talks to it: browsers call the
 // same-origin /api proxy (app/api/[...path]/route.ts), so the API needs no
@@ -44,4 +45,14 @@ export function fromThisSite(headers: Headers): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The language the reader picked here (the sokoni_locale cookie), for the API:
+ * its errors, trust factors and reply times come back in it. Without one, the
+ * API uses the signed-in account's language, then Accept-Language.
+ */
+export function localeHeader(cookies: { get(name: string): { value: string } | undefined }): Record<string, string> {
+  const saved = cookies.get(LOCALE_COOKIE)?.value;
+  return isLocale(saved) ? { "x-sokoni-locale": saved } : {};
 }

@@ -33,6 +33,14 @@ describe("the /api proxy", () => {
     expect(sent.get("cookie")).toBeNull();
   });
 
+  it("tells the API the language picked here, over the browser's own", async () => {
+    upstream.mockResolvedValue(Response.json({}));
+    await GET(request("/api/listings", { headers: { cookie: "sokoni_locale=sw", "accept-language": "fr", "x-sokoni-locale": "en" } }), ctx("listings"));
+    const sent = new Headers(upstream.mock.calls[0][1]?.headers);
+    expect(sent.get("x-sokoni-locale")).toBe("sw");
+    expect(sent.get("accept-language")).toBe("fr");
+  });
+
   it("refuses the token-issuing route, the API docs, and odd path segments without calling the API", async () => {
     for (const path of [["auth", "otp", "verify"], ["docs"], ["docs-json"], [".."], ["me", "."], ["a\\b"]]) {
       const res = await POST(request("/api/x", { method: "POST", body: "{}" }), ctx(...path));
