@@ -81,7 +81,7 @@ src/
     types.ts                the API's response shapes (see Monorepo Backend/API.md)
     api/server.ts           api(), apiOrNull(), getSession(), requireSession() for Server Components
     api/client.ts           api(), uploadFile(), goToSignIn(), useApiData() for the browser (via /api)
-    api/config.ts           SOKONI_API_URL, the session cookie name, client-IP forwarding (server only)
+    api/config.ts           SOKONI_API_URL, the session cookie name, client-IP forwarding, localeHeader() (server only)
     api/tokens.ts           the session and refresh cookies, token expiry, device labels (server only)
     api/errors.ts           ApiError + errorMessage() (people-facing text for any thrown error)
     session.tsx             SessionProvider: me, myShop, library; useSession/useLibrary/useLibraryActions; signOut
@@ -165,7 +165,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 13. **Say what it is.** Marketplace words, not music words: "Post an ad", "Sell", "Saved items", "Shops", "Chat". Cards are products (4:3, price first, bookmark save), shops are storefronts (square logo), never round "artist" portraits or play-style buttons.
 11. **Layouts inside `<main>` use container queries** (`@3xl/main:`, `@4xl/main:` …), never `md:`/`lg:`/`xl:`. The chat panel narrows the pane, so the viewport is the wrong ruler. Viewport breakpoints are only for shell visibility (`lg:hidden`, mobile nav).
 12. Base element styles live in `@layer base` and custom classes in `@layer components` in `globals.css`, so utilities can always override them. Don't add unlayered element rules.
-14. **Every word people read goes through `t()`** (`useT()` in client components, `getT()` in server ones; pass `me.locale` when you have it). Prices, times and category names go through `useFormat()` / `getFormat()`, not `lib/format.ts` (that one is English, for link previews). New keys go in all three languages of the area's file in `lib/i18n/dict/` (English is required and is the fallback). Mark French and Swahili as drafts until reviewed. Staff pages (`/admin`) and text the API writes stay English.
+14. **Every word people read goes through `t()`** (`useT()` in client components, `getT()` in server ones; pass `me.locale` when you have it). Prices, times and category names go through `useFormat()` / `getFormat()`, not `lib/format.ts` (that one is English, for link previews). New keys go in all three languages of the area's file in `lib/i18n/dict/` (English is required and is the fallback). Mark French and Swahili as drafts until reviewed. Staff pages (`/admin`) stay English. Text the API writes (errors, trust factors, reply times) comes back in the reader's language, because the server sends it `X-Sokoni-Locale`; never translate it again here.
 15. **Uploaded photos render through `Photo`** (or `thumbOf()` where small), so low-data mode reaches them. Avatars, logos and photo strips always use the thumbnail.
 
 ## Content and honesty rules
@@ -177,7 +177,7 @@ Full system in `DESIGN.md`. The rules people get wrong:
 
 ## Verifying UI changes
 
-1. Run the API (`../Monorepo Backend`: `npm run start:dev`), then the dev server (desktop app: `preview_start` with `sokoni-dev`).
+1. Run the database and the API (`../Monorepo Backend`: `npm run db:start`, then `npm run start:dev`), then the dev server. In the desktop app, `preview_start` them in that order: `sokoni-db`, `sokoni-api`, `sokoni-dev` (and `sokoni-admin` for the staff console).
 2. Check both shells: desktop (≥1024px, library sidebar, main pane scrolls internally) and phone (≤640px, window scroll, bottom tab bar). Horizontal overflow at 375px must be zero (`document.documentElement.scrollWidth === 375`).
 3. Check signed out and signed in (see Commands). Then exercise the state you touched: saved/followed, a new post appearing in Just listed and its category, mark-as-sold removing it from feeds, messages and the chat bar. Confirm each change through the API (for example `fetch('/api/me/library')`), not just the screen.
 4. A hidden browser tab doesn't run IntersectionObserver, so the sticky entity bar can only be verified in a visible or headless browser.
